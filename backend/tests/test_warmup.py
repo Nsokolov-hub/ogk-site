@@ -1,5 +1,6 @@
 import io
 import json
+from email.message import Message
 from urllib.error import HTTPError
 
 import pytest
@@ -30,7 +31,7 @@ def test_unhealthy_endpoint_fails_warmup_before_web_can_be_replaced(monkeypatch)
 
     def unavailable(url, timeout):
         calls.append(url)
-        raise HTTPError(url, 503, 'overloaded', {}, None)
+        raise HTTPError(url, 503, 'overloaded', Message(), None)
 
     monkeypatch.setattr(warmup, 'urlopen', unavailable)
     with pytest.raises(HTTPError):

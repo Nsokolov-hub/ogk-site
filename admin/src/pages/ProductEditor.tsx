@@ -54,7 +54,17 @@ interface EditorData {
   /** Есть на складе у поставщика: на витрине «В наличии» (проверка складов Химмеда и Скайклада раз в несколько дней) */
   supplierStock: boolean;
   supplierOffers: SupplierOffer[];
+  assortmentEvidence?: AssortmentEvidence[];
   history: HistoryEntry[];
+}
+
+interface AssortmentEvidence {
+  sourceName: string;
+  name: string;
+  url: string;
+  article: string;
+  cas: string | null;
+  pack: string | null;
 }
 
 interface SupplierOffer {
@@ -210,6 +220,7 @@ export function ProductEditor() {
           { key: 'seo', label: 'SEO' }, { key: 'history', label: 'История' },
         ]}
       />
+      {tab === 'main' && e.assortmentEvidence?.length ? <AssortmentSources evidence={e.assortmentEvidence} /> : null}
       {tab === 'main' ? (
         <Panel>
           <div className="form-grid">
@@ -481,6 +492,28 @@ function Links({ data, related, writable, set }: { data: ProductData; related: R
         ) : null}
       </Panel>
     </div>
+  );
+}
+
+function AssortmentSources({ evidence }: { evidence: AssortmentEvidence[] }) {
+  return (
+    <Panel title="Данные поставщиков для проверки">
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr><th>Источник</th><th>Название</th><th>Артикул</th><th>CAS</th><th>Фасовка</th></tr>
+          </thead>
+          <tbody>
+            {evidence.map((row) => (
+              <tr key={JSON.stringify([row.url, row.article, row.name, row.cas, row.pack])}>
+                <td><a href={row.url} target="_blank" rel="noreferrer">{row.sourceName} <ExternalLink size={12} /></a></td>
+                <td>{row.name}</td><td>{row.article}</td><td>{row.cas ?? '—'}</td><td>{row.pack ?? '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
   );
 }
 

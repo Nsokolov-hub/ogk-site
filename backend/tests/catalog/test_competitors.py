@@ -306,7 +306,49 @@ def test_brand_spellings_of_the_suppliers(sessions, catalog):
     assert slug[brands.find('Agilent Technologies')] == 'agilent'
     assert slug[brands.find('Waters Corporation')] == 'waters'
     assert slug[brands.find('Supelco')] == 'sigma-aldrich'
+    assert slug[brands.find('European Pharmacopoeia')] == 'edqm'
     assert brands.find('Aladdin Scientific') is None and brands.find('USP') is None
+
+
+def test_merged_brand_names_aliases_and_config_resolve_to_the_active_product(sessions, catalog):
+    with sessions.begin() as db:
+        sigma = db.scalar(select(Brand).where(Brand.slug == 'sigma-aldrich'))
+        assert sigma is not None
+        previous = Brand(slug='sigma-aldrich-2', name='Sigma Aldrich', merged_into_id=sigma.id)
+        db.add(previous)
+        db.flush()
+        legacy = Brand(slug='sigma', name='Sigma', merged_into_id=previous.id)
+        db.add(legacy)
+        db.flush()
+        db.add(BrandAlias(brand_id=legacy.id, name='Supplier Sigma', normalized=brand_key('Supplier Sigma')))
+        set_setting(db, 'competitor_stock', {**get_setting(db, 'competitor_stock'),
+                                             'brand_aliases': {'Reviewed Sigma': 'sigma-aldrich-2'}})
+        db.flush()
+        brands = competitors.Brands(db)
+        spellings = ('Sigma', 'Sigma-Aldrich', 'Sigma Aldrich', 'sigma-aldrich-2', 'Supplier Sigma', 'Reviewed Sigma')
+        assert {brands.find(name) for name in spellings} == {sigma.id}
+        assert brands.find('Merck (Millipore, Sigma-Aldrich, Supelco)') is None
+        offer = competitors.Offer('sigma-test-1', 'Sigma', '413283-100G', 'Sodium citrate',
+                                  'https://chimmed-new.ru/products/test', pack='100 g')
+        assert competitors.save(db, 'chimmed', [offer], brands, utcnow()) == (1, 1)
+        observed = db.scalar(select(CompetitorOffer).where(CompetitorOffer.external_id == offer.external_id))
+        assert observed is not None and observed.product_id == catalog['sigma-pack'] and observed.packaging_id
+
+
+def test_brand_merge_cycles_keep_claimed_spellings_unresolved(sessions, catalog):
+    with sessions.begin() as db:
+        first = Brand(slug='cycle-a', name='Cycle A')
+        second = Brand(slug='cycle-b', name='Cycle B')
+        db.add_all([first, second])
+        db.flush()
+        first.merged_into_id, second.merged_into_id = second.id, first.id
+        db.add(BrandAlias(brand_id=first.id, name='Sigma-Aldrich', normalized=brand_key('Sigma-Aldrich')))
+        db.flush()
+        brands = competitors.Brands(db)
+        assert brands.find('Cycle A') is None
+        assert brands.find('Cycle B') is None
+        assert brands.find('Sigma-Aldrich') is None
+        assert brands.find('EDQM') is not None
 
 
 def test_brand_prefixes_and_ambiguous_aliases_cannot_publish_stock(sessions, catalog):

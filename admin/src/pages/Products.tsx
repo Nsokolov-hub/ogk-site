@@ -116,7 +116,14 @@ export function Products() {
         <TextInput placeholder="Раздел (например reagents)" defaultValue={filters.category} onBlur={(e) => set('category', e.target.value.trim())} />
         <Select value={filters.status} onChange={(e) => set('status', e.target.value)} options={[{ value: '', label: 'Любой статус' }, ...Object.entries(STATUS).map(([k, v]) => ({ value: k, label: v.label }))]} />
         <Select value={filters.indexable} onChange={(e) => set('indexable', e.target.value)} options={[{ value: '', label: 'Индексация: любая' }, { value: 'true', label: 'Индексируется' }, { value: 'false', label: 'Не индексируется' }]} />
-        <Select value={filters.source} onChange={(e) => set('source', e.target.value)} options={[{ value: '', label: 'Любой источник' }, { value: 'import:', label: 'Импорт' }, { value: 'manual', label: 'Вручную' }, { value: 'seed', label: 'Тестовый каталог' }, { value: 'crm', label: 'Из CRM' }]} />
+        <Select value={filters.source} onChange={(e) => set('source', e.target.value)} options={[
+          { value: '', label: 'Любой источник' },
+          { value: 'import:', label: 'Импорт' },
+          { value: 'import:supplier-assortment', label: 'Ассортимент поставщиков' },
+          { value: 'manual', label: 'Вручную' },
+          { value: 'seed', label: 'Тестовый каталог' },
+          { value: 'crm', label: 'Из CRM' },
+        ]} />
         <Select value={filters.controlled} onChange={(e) => set('controlled', e.target.value)} options={[{ value: '', label: 'Подконтрольные: все' }, { value: 'yes', label: 'Подконтрольные' }, { value: 'review', label: 'Спорные' }, { value: 'no', label: 'Обычные' }]} />
         <TextInput type="number" placeholder="Полнота от" defaultValue={filters.min_completeness} onBlur={(e) => set('min_completeness', e.target.value)} />
         <TextInput type="number" placeholder="Полнота до" defaultValue={filters.max_completeness} onBlur={(e) => set('max_completeness', e.target.value)} />

@@ -17,6 +17,8 @@
     python -m app.catalog.cli index-pilot --brands a,b [--limit N] [--undo] — open cards of these brands for indexing
     python -m app.catalog.cli enrich-usp-enoxaparin [--apply] — reviewed two-card identity; dry run by default
     python -m app.catalog.cli quality-pilot --brands usp,edqm [--limit 25] [--apply] — bounded 20–50-page pilot
+    python -m app.catalog.cli assortment-crawl CHECKPOINT.json    — collect public assortment for moderation
+    python -m app.catalog.cli assortment-review CHECKPOINT.json… [--apply] — stage new product cards
 """
 
 import argparse
@@ -363,6 +365,57 @@ def _setting(args: argparse.Namespace) -> None:
     _refresh_storefront()
 
 
+def _assortment_crawl(args: argparse.Namespace) -> None:
+    from app.catalog import assortment_crawl, competitors
+    from app.catalog.settings import DEFAULTS, get_setting
+
+    if args.sources:
+        sources = list(dict.fromkeys(source.strip() for source in args.sources.split(',') if source.strip()))
+        stock = DEFAULTS['competitor_stock']
+    else:
+        with SessionLocal() as db:
+            stock = get_setting(db, 'competitor_stock') or {}
+        sources = list(dict.fromkeys(stock.get('sources') or []))
+    if not sources or set(sources) - competitors.META.keys():
+        raise SystemExit('Укажите настроенные источники каталога')
+    brands = {brand.strip() for brand in args.brands.split(',') if brand.strip()}
+    if not brands or brands - set(assortment_crawl.BRANDS):
+        raise SystemExit('Допустимые бренды: edqm, usp, sigma-aldrich')
+    if args.pages is not None and args.pages < 1:
+        raise SystemExit('Лимит страниц должен быть положительным')
+    try:
+        report = assortment_crawl.crawl(Path(args.checkpoint), sources,
+                                        [brand for brand in assortment_crawl.BRANDS if brand in brands],
+                                        delay=float(args.pause_seconds or stock.get('pause_seconds') or 2),
+                                        limit=args.pages, retry_errors=args.retry_errors)
+    except (ValueError, OSError) as exc:
+        raise SystemExit(str(exc)) from exc
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+
+
+def _assortment_review(args: argparse.Namespace) -> None:
+    from app.catalog.assortment_crawl import load, summary
+    from app.catalog.assortment_review import Candidate, ingest
+    from app.catalog.settings import get_setting
+
+    files = [Path(file) for file in args.checkpoints]
+    try:
+        states = [load(file) for file in files]
+        rows = [Candidate(**row) for state in states for row in state['records']]
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        raise SystemExit(f'Не удалось прочитать результаты обхода: {exc}') from exc
+    with SessionLocal.begin() as db:
+        sources = set((get_setting(db, 'competitor_stock') or {}).get('sources') or [])
+        if unconfigured := {row.source for row in rows} - sources:
+            raise SystemExit(f'Источники не настроены: {", ".join(sorted(unconfigured))}')
+        report = ingest(db, rows, apply=args.apply)
+    report['coverage'] = [summary(state) for state in states]
+    if args.report:
+        Path(args.report).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
+    compact_report = {key: value for key, value in report.items() if key not in {'items', 'coverage'}}
+    print(json.dumps(compact_report, ensure_ascii=False, indent=2))
+
+
 def main() -> None:
     import app.models  # noqa: F401
     from app.core.logs import configure_logging
@@ -408,6 +461,17 @@ def main() -> None:
     command = commands.add_parser('competitors', help='наличие на складах всех настроенных поставщиков')
     command.add_argument('--now', action='store_true', help='не ждать срока, проверить сейчас')
     command.add_argument('--status', action='store_true', help='только показать последнюю проверку')
+    command = commands.add_parser('assortment-crawl', help='обход публичного ассортимента для модерации')
+    command.add_argument('checkpoint', help='новый или сохранённый файл обхода')
+    command.add_argument('--sources', help='коды источников через запятую, по умолчанию из настроек каталога')
+    command.add_argument('--brands', default='edqm,usp,sigma-aldrich', help='слаги брендов через запятую')
+    command.add_argument('--pages', type=int, help='пауза после N попыток, оставшиеся страницы сохраняются')
+    command.add_argument('--pause-seconds', type=float, help='пауза между запросами к одному сайту, минимум 2 секунды')
+    command.add_argument('--retry-errors', action='store_true', help='повторить исчерпанные временные сетевые ошибки')
+    command = commands.add_parser('assortment-review', help='поставить отсутствующие карточки на модерацию')
+    command.add_argument('checkpoints', nargs='+')
+    command.add_argument('--apply', action='store_true', help='записать карточки, по умолчанию только сверка')
+    command.add_argument('--report', help='путь к полному JSON со сверкой, конфликтами и охватом обхода')
     command = commands.add_parser('index-pilot', help='открыть карточки брендов для индексации')
     command.add_argument('--brands', required=True, help='слаги брендов через запятую')
     command.add_argument('--limit', type=int, default=10000)
@@ -428,6 +492,7 @@ def main() -> None:
                 'issues': _issues, 'rollback': _rollback, 'controlled': _controlled, 'sync-brands': _sync_brands,
                 'cas-pages': _cas_pages, 'indexnow-sitemap': _indexnow_sitemap, 'cas-names': _cas_names,
                 'index-pilot': _index_pilot, 'competitors': _competitors,
+                'assortment-crawl': _assortment_crawl, 'assortment-review': _assortment_review,
                 'enrich-usp-enoxaparin': _enrich_usp, 'restore-stock-names': _restore_stock_names,
                 'quality-pilot': _quality_pilot, 'import-strains': _import_strains,
                 'misses': _misses, 'setting': _setting}
