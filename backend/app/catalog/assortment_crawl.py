@@ -132,7 +132,7 @@ def _issue(state: dict[str, Any], task: Task, reason: str, *, retryable: bool = 
 
 
 def _retry_errors(state: dict[str, Any]) -> None:
-    retry = set()
+    retry: set[Task] = set()
     for source, report in state['reports'].items():
         failures = [issue for issue in report['issues'] if issue.get('retryable')]
         if not failures:
