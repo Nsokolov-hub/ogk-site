@@ -87,6 +87,34 @@ def test_assortment_refusal_is_reported_at_the_right_scope(tmp_path, monkeypatch
     assert reports['csdb']['state'] == 'unsupported'
     assert blocked_page not in requests
     assert all(url not in requests for url in labteh.STARTS['sigma-aldrich'])
+    before = len(requests)
+    assortment_crawl.crawl(tmp_path / 'progress.json', ['labteh', 'laverna', 'csdb'],
+                           ['usp', 'sigma-aldrich'], delay=2, retry_errors=True)
+    assert len(requests) == before
+
+
+def test_assortment_can_resume_after_exhausting_transient_network_retries(tmp_path, monkeypatch):
+    available = False
+    requests = []
+
+    def handle(request):
+        if request.url.path == '/robots.txt':
+            return httpx.Response(200, text='User-agent: *')
+        requests.append(request.url)
+        if not available:
+            raise httpx.ConnectError('temporary TLS failure', request=request)
+        return httpx.Response(200, text=_standard_listing('1000408'))
+
+    _client(monkeypatch, handle)
+    checkpoint = tmp_path / 'network.json'
+    first = assortment_crawl.crawl(checkpoint, ['labteh'], ['usp'], delay=2)
+    assert first['sources']['labteh']['issues'][0]['retryable']
+    assert len(requests) == competitors.ATTEMPTS
+    available = True
+    recovered = assortment_crawl.crawl(checkpoint, ['labteh'], ['usp'], delay=2, retry_errors=True)
+    assert recovered['observations'] == 1
+    assert recovered['sources']['labteh']['state'] == 'finished'
+    assert len(requests) == competitors.ATTEMPTS + 1
 
 
 def test_chimmed_crawl_splits_visible_brand_catalogue_and_keeps_back_orders(tmp_path, monkeypatch):

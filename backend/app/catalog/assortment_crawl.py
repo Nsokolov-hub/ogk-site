@@ -125,9 +125,23 @@ def _new_state(sources: list[str], brands: list[str]) -> dict[str, Any]:
             'reports': {source: {'scope': SCOPE[source], 'pages': 0, 'issues': []} for source in sources}}
 
 
-def _issue(state: dict[str, Any], task: Task, reason: str) -> None:
+def _issue(state: dict[str, Any], task: Task, reason: str, *, retryable: bool = False) -> None:
     issues = state['reports'][task.source]['issues']
-    issues.append({'url': task.url, 'brand': task.brand, 'letter': task.letter, 'page': task.page, 'reason': reason})
+    issues.append({'url': task.url, 'brand': task.brand, 'letter': task.letter, 'page': task.page, 'reason': reason,
+                   'retryable': retryable})
+
+
+def _retry_errors(state: dict[str, Any]) -> None:
+    retry = set()
+    for source, report in state['reports'].items():
+        failures = [issue for issue in report['issues'] if issue.get('retryable')]
+        if not failures:
+            continue
+        report['issues'] = [issue for issue in report['issues'] if not issue.get('retryable')]
+        report['retriedErrors'] = report.get('retriedErrors', 0) + len(failures)
+        retry.update(Task(source, issue['url'], issue['brand'], issue['letter'], issue['page']) for issue in failures)
+    state['done'] = [row for row in state['done'] if Task(**row) not in retry]
+    state['pending'].extend(asdict(task) for task in sorted(retry, key=lambda task: (task.source, task.url, task.page)))
 
 
 def _run(path: Path, state: dict[str, Any], delay: float, limit: int | None) -> None:
@@ -185,7 +199,9 @@ def _run(path: Path, state: dict[str, Any], delay: float, limit: int | None) -> 
                         queue.append(replace(task, tries=task.tries + 1))
                         checkpoint(utcnow())
                         continue
-                    _issue(state, task, str(exc)[:250])
+                    temporary = isinstance(exc, httpx.TransportError) or (
+                        isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code >= 500)
+                    _issue(state, task, str(exc).split('\n', 1)[0][:250], retryable=temporary)
                 else:
                     state['reports'][source]['pages'] += 1
                     state['records'].extend(asdict(record) for record in records)
@@ -200,7 +216,8 @@ def _run(path: Path, state: dict[str, Any], delay: float, limit: int | None) -> 
                 checkpoint(utcnow())
 
 
-def crawl(path: Path, sources: list[str], brands: list[str], *, delay: float, limit: int | None = None) -> dict[str, Any]:
+def crawl(path: Path, sources: list[str], brands: list[str], *, delay: float, limit: int | None = None,
+          retry_errors: bool = False) -> dict[str, Any]:
     """Append observations to a private checkpoint file, preserving scheduled URLs between invocations."""
     with path.with_name(path.name + '.lock').open('a') as lock:
         try:
@@ -210,7 +227,9 @@ def crawl(path: Path, sources: list[str], brands: list[str], *, delay: float, li
         state = load(path) if path.exists() else _new_state(sources, brands)
         if state['sources'] != sources or state['brands'] != brands:
             raise ValueError('Набор источников и брендов должен совпадать с сохранённым запуском')
-        if not path.exists():
+        if retry_errors:
+            _retry_errors(state)
+        if retry_errors or not path.exists():
             _save(path, state)
         _run(path, state, max(2.0, delay), limit)
         return summary(state)

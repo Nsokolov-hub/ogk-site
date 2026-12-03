@@ -386,7 +386,8 @@ def _assortment_crawl(args: argparse.Namespace) -> None:
     try:
         report = assortment_crawl.crawl(Path(args.checkpoint), sources,
                                         [brand for brand in assortment_crawl.BRANDS if brand in brands],
-                                        delay=float(stock.get('pause_seconds') or 2), limit=args.pages)
+                                        delay=float(args.pause_seconds or stock.get('pause_seconds') or 2),
+                                        limit=args.pages, retry_errors=args.retry_errors)
     except (ValueError, OSError) as exc:
         raise SystemExit(str(exc)) from exc
     print(json.dumps(report, ensure_ascii=False, indent=2))
@@ -465,6 +466,8 @@ def main() -> None:
     command.add_argument('--sources', help='коды источников через запятую, по умолчанию из настроек каталога')
     command.add_argument('--brands', default='edqm,usp,sigma-aldrich', help='слаги брендов через запятую')
     command.add_argument('--pages', type=int, help='пауза после N попыток, оставшиеся страницы сохраняются')
+    command.add_argument('--pause-seconds', type=float, help='пауза между запросами к одному сайту, минимум 2 секунды')
+    command.add_argument('--retry-errors', action='store_true', help='повторить исчерпанные временные сетевые ошибки')
     command = commands.add_parser('assortment-review', help='поставить отсутствующие карточки на модерацию')
     command.add_argument('checkpoints', nargs='+')
     command.add_argument('--apply', action='store_true', help='записать карточки, по умолчанию только сверка')
