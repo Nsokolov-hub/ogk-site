@@ -240,19 +240,35 @@ class Brands:
     """Exact normalized names and reviewed aliases; ambiguous spellings never choose a manufacturer."""
 
     def __init__(self, db: Session) -> None:
-        choices: dict[str, set[str]] = defaultdict(set)
-        for brand in db.scalars(select(Brand)):
-            choices[brand_key(brand.name)].add(brand.id)
-            choices[brand_key(brand.slug)].add(brand.id)
+        directory = {brand.id: brand for brand in db.scalars(select(Brand))}
+        canonical: dict[str, str | None] = {}
+        for brand_id in directory:
+            path: set[str] = set()
+            current = brand_id
+            while current in directory and current not in canonical and current not in path:
+                target = directory[current].merged_into_id
+                if target is None:
+                    canonical[current] = current
+                    break
+                path.add(current)
+                current = target
+            # A broken chain or cycle cannot resolve any of its spellings to an active manufacturer.
+            canonical.update(dict.fromkeys(path, canonical.get(current)))
+
+        choices: dict[str, set[str | None]] = defaultdict(set)
+        for brand in directory.values():
+            choices[brand_key(brand.name)].add(canonical[brand.id])
+            choices[brand_key(brand.slug)].add(canonical[brand.id])
         for alias in db.scalars(select(BrandAlias)):
-            choices[alias.normalized or brand_key(alias.name)].add(alias.brand_id)
-        slugs = {b.slug: b.id for b in db.scalars(select(Brand))}
-        reviewed = {'Agilent Technologies': 'agilent',
+            choices[alias.normalized or brand_key(alias.name)].add(canonical.get(alias.brand_id))
+        slugs = {brand.slug: canonical[brand.id] for brand in directory.values()}
+        reviewed = {'Agilent Technologies': 'agilent', 'European Pharmacopoeia': 'edqm',
                     **((get_setting(db, 'competitor_stock') or {}).get('brand_aliases') or {})}
         for theirs, slug in reviewed.items():
             if slug in slugs:
                 choices[brand_key(theirs)].add(slugs[slug])
-        self.keys = {key: next(iter(ids)) for key, ids in choices.items() if key and len(ids) == 1}
+        self.keys = {key: match for key, ids in choices.items()
+                     if key and len(ids) == 1 and (match := next(iter(ids))) is not None}
 
     def find(self, name: str) -> str | None:
         return self.keys.get(brand_key(name))

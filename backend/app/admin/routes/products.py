@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.admin.audit import changed_fields, history, record
 from app.admin.models import AuditEntry, ProductDemand
 from app.admin.security import StaffDep, requires
-from app.catalog import competitors
+from app.catalog import assortment_review, competitors
 from app.catalog.models import (
     CARD_TYPES,
     PRODUCT_STATUSES,
@@ -202,6 +202,7 @@ def editor(db: Session, product: Product) -> dict[str, Any]:
             'demand': {'views': int(demand[0]), 'requests': int(demand[1])},
             # Where a supplier keeps it in stock: for the manager's purchase and margin (app.catalog.competitors).
             'supplierStock': product.supplier_stock, 'supplierOffers': competitors.offers_of(db, product.id),
+            'assortmentEvidence': assortment_review.source_evidence(db, product),
             'history': history(db, 'product', product.id, limit=30)}
 
 
