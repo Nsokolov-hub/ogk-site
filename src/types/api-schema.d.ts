@@ -707,6 +707,8 @@ export interface components {
             brand?: components["schemas"]["BrandOut"] | null;
             /** Products */
             products?: components["schemas"]["ProductPreview"][];
+            /** Featuredproducts */
+            featuredProducts?: components["schemas"]["FeaturedProduct"][];
             /** Categories */
             categories?: components["schemas"]["CountedPath"][];
             /** Caspages */
@@ -1004,6 +1006,17 @@ export interface components {
             count: number;
             /** Selected */
             selected: boolean;
+        };
+        /** FeaturedProduct */
+        FeaturedProduct: {
+            /** Id */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Catalognumber */
+            catalogNumber: string;
         };
         /** FeedItem */
         FeedItem: {

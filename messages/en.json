@@ -626,6 +626,7 @@
       "logoAlt": "{brand} logo",
       "groups": "{brand} products in the catalog",
       "popular": "Popular {brand} items",
+      "featured": "Verified {brand} items",
       "allItems": "All items ({count})",
       "noItemsTitle": "{brand} items are supplied to order",
       "noItemsText": "Send the manufacturer's catalog numbers — we will check availability and quote the whole list.",

@@ -128,6 +128,27 @@ export default async function BrandPage({ params, searchParams }: Props) {
             </ul>
           </section>
 
+          {data.featuredProducts.length ? (
+            <section aria-labelledby="brand-featured-products">
+              <h2 id="brand-featured-products" className={h2}>
+                {t('page.featured', { brand: b.name })}
+              </h2>
+              <ul className="mt-6 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+                {data.featuredProducts.map((product) => (
+                  <li key={product.id}>
+                    <Link
+                      href={`/product/${product.slug}/`}
+                      className="inline-flex flex-wrap items-baseline gap-x-2 py-1 text-body font-medium text-accent hover:underline"
+                    >
+                      <span>{product.name}</span>
+                      <span className="text-small text-text-secondary">{product.catalogNumber}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
           {data.products.length ? (
             <section aria-labelledby="brand-products">
               <div className="flex flex-wrap items-end justify-between gap-4">
@@ -150,7 +171,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
                 ))}
               </ul>
             </section>
-          ) : (
+          ) : !data.featuredProducts.length ? (
             <section aria-labelledby="brand-products" className="rounded-block bg-surface p-6 md:p-10">
               <h2 id="brand-products" className={h2}>
                 {t('page.noItemsTitle', { brand: b.name })}
@@ -160,7 +181,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
                 {t('page.sendList')}
               </Button>
             </section>
-          )}
+          ) : null}
 
           {data.casPages.length ? (
             <section aria-labelledby="brand-substances">
