@@ -14,7 +14,6 @@ from app.admin.audit import record
 from app.admin.security import StaffDep, requires
 from app.analytics import yandex
 from app.catalog import competitors
-from app.catalog.settings import get_setting, set_setting
 from app.core.db import DB
 from app.core.errors import DomainError
 
@@ -94,8 +93,6 @@ def suppliers(db: DB) -> dict[str, Any]:
 @router.post('/competitors/check', dependencies=[requires('settings.write')])
 def check_suppliers(staff: StaffDep, db: DB) -> dict[str, Any]:
     """Check now instead of in a few days: the worker starts within its next turn."""
-    if not get_setting(db, 'competitor_run'):
-        results = get_setting(db, 'competitor_results') or {}
-        set_setting(db, 'competitor_results', {**results, 'finishedAt': None})
+    if competitors.request_run(db):
         record(db, staff, 'setting', 'competitor_stock', 'update', 'проверка складов поставщиков — сейчас')
     return {**competitors.status(db), 'due': competitors.due(db)}

@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from app.catalog.identity import ALIASES, CHANNEL_SLUG, MASTER_SLUG, REVIEW, SOURCE_URL
 from app.catalog.models import Brand, Category, CompetitorOffer, Packaging, Product, ProductCategory
 from app.catalog.normalize import compact
-from app.catalog.settings import set_setting
+from app.catalog.settings import get_setting, set_setting
 from app.catalog.stock_availability import capture_stock
 from app.core.config import settings
 from app.core.db import utcnow
@@ -96,6 +96,7 @@ def test_only_exact_fresh_public_pack_rows_are_listed_once_and_prices_stay_priva
     now = utcnow()
     with sessions.begin() as db:
         set_setting(db, 'hide_controlled', True)
+        set_setting(db, 'competitor_stock', {**get_setting(db, 'competitor_stock'), 'paused_sources': []})
         public, packs = product(db, 'public')
         offer(db, 'chimmed-good', public, packs[0], now)
         offer(db, 'skygen-good', public, packs[0], now, source='skygen', quantity=3)
@@ -142,6 +143,7 @@ def test_own_stock_requires_the_selected_pack_or_one_pack_product(client, sessio
 def test_overlapping_stock_sources_are_deduplicated_before_filters_and_pagination(client, sessions):
     now = utcnow()
     with sessions.begin() as db:
+        set_setting(db, 'competitor_stock', {**get_setting(db, 'competitor_stock'), 'paused_sources': []})
         both, packs = product(db, 'a-overlap', own=True)
         packs[0].availability = 'in_stock'
         offer(db, 'overlap-chimmed', both, packs[0], now)

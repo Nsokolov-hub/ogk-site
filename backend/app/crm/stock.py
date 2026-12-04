@@ -4,12 +4,12 @@ import base64
 import binascii
 import json
 from datetime import datetime, timedelta
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import and_, exists, false, func, or_, select
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from sqlalchemy import and_, exists, false, func, or_, select, tuple_
 from sqlalchemy.orm import Session, aliased
 
 from app.catalog.identity import CHANNEL_SLUG, MASTER_SLUG, indexed_as_alias, verified_identity
@@ -20,6 +20,7 @@ from app.core.config import settings
 from app.core.db import DB, as_utc, utcnow
 from app.core.errors import DomainError
 from app.crm.events import address_allowed, verify
+from app.crm.stock_exchange import Exchange, row_key
 
 router = APIRouter(include_in_schema=False)
 
@@ -33,6 +34,15 @@ class StockIn(BaseModel):
     cursor: str | None = Field(default=None, max_length=4096)
     limit: int = Field(default=100, ge=1, le=200)
     as_of: datetime | None = None
+    include_import: bool = False
+    include_sources: bool = True
+    selected_ids: list[Annotated[str, Field(min_length=1, max_length=73)]] = Field(default_factory=list, max_length=80)
+
+    @model_validator(mode='after')
+    def selection_matches_view(self) -> 'StockIn':
+        if any(row_key(self.mode, row) is None for row in self.selected_ids):
+            raise ValueError('Некорректный идентификатор строки каталога')
+        return self
 
 
 def cursor_token(key: list[str], body: StockIn, at: datetime) -> str:
@@ -58,7 +68,7 @@ def read_cursor(body: StockIn, at: datetime) -> list[str] | None:
 
 
 def source_status(db: Session) -> list[dict[str, Any]]:
-    from app.catalog.competitors import META, NAMES, fresh_offers
+    from app.catalog.competitors import fresh_offers, source_metadata
 
     results = get_setting(db, 'competitor_results') or {}
     checks = results.get('sources') or results.get('stats') or {}
@@ -71,7 +81,9 @@ def source_status(db: Session) -> list[dict[str, Any]]:
     config = get_setting(db, 'competitor_stock') or {}
     # A page may repeat a warehouse row. Persisted observations and exact, fresh packaging matches explain
     # the difference between rows parsed, rows awaiting review and goods usable by our catalogue.
-    stored = dict(db.execute(select(CompetitorOffer.source, func.count()).group_by(CompetitorOffer.source)).all())
+    stored = {source: (count, date) for source, count, date in db.execute(
+        select(CompetitorOffer.source, func.count(), func.max(CompetitorOffer.stock_updated_at))
+        .group_by(CompetitorOffer.source))}
     review_counts = dict(db.execute(select(CompetitorOffer.source, func.count()).where(or_(
         CompetitorOffer.product_id.is_(None), CompetitorOffer.packaging_id.is_(None)))
         .group_by(CompetitorOffer.source)).all())
@@ -89,9 +101,10 @@ def source_status(db: Session) -> list[dict[str, Any]]:
     for task in refresh_run.get('queue') or []:
         refresh_pending[task['s']] = refresh_pending.get(task['s'], 0) + 1
     sources = []
-    for code, name in sorted(NAMES.items(), key=lambda entry: entry[1]):
+    for code, meta in sorted(source_metadata(db).items(), key=lambda entry: entry[1]['name']):
+        scheduling = meta['stock_mode'] in ('active', 'review_only')
         check = {'checked_at': results.get('finishedAt'), **checks[code]} if code in checks else None
-        if code in current:
+        if scheduling and code in current:
             # Do not present a previous completed check as the outcome of the active crawl. Its counters
             # are available immediately, including sources that found only offers for manager review.
             check = {'checked_at': None, **current[code], 'complete': False, 'running': True,
@@ -99,7 +112,7 @@ def source_status(db: Session) -> list[dict[str, Any]]:
         refresh = ({'checked_at': refresh_result.get('finishedAt'), 'running': False,
                     'started_at': refresh_result.get('startedAt'), **refresh_checks[code]}
                    if code in refresh_checks else None)
-        if code in refresh_current:
+        if scheduling and code in refresh_current:
             refresh = {'checked_at': None, **refresh_current[code], 'complete': False, 'running': True,
                        'started_at': refresh_run.get('startedAt'), 'pending_pages': refresh_pending.get(code, 0)}
         if refresh is not None:
@@ -109,12 +122,15 @@ def source_status(db: Session) -> list[dict[str, Any]]:
                      'interval_hours': config.get('refresh_hours') or 2,
                      'fresh_hours': config.get('fresh_hours') or 6}}
         if check is not None or code in stored:
-            check = {**(check or {}), 'stored_offers': int(stored.get(code, 0)),
+            count, stock_date = stored.get(code, (0, None))
+            check = {**(check or {}), 'stored_offers': int(count),
                      'fresh_offers': int(fresh_counts.get(code, 0)),
                      'exact_packagings': int(exact_counts.get(code, 0)),
                      'pending_review': int(review_counts.get(code, 0))}
-        sources.append({'id': code, 'name': name, 'status': META.get(code, {}).get('status', 'configured'),
-                        'reason': META.get(code, {}).get('reason', ''), 'last_check': check})
+            if stock_date:
+                check['stock_data_as_of'] = as_utc(stock_date).isoformat()
+        sources.append({'id': code, 'name': meta['name'], 'status': meta['status'], 'reason': meta['reason'],
+                        'stock_mode': meta['stock_mode'], 'stock_enabled': meta['stock_enabled'], 'last_check': check})
     return sources
 
 
@@ -164,6 +180,9 @@ def catalog(db: Session, body: StockIn, at: datetime, key: list[str] | None) -> 
                              Packaging.catalog_number, Brand.name))))
     if body.brand.strip():
         query = query.where(or_(Brand.name.contains(body.brand.strip(), autoescape=True), Brand.slug == body.brand.strip()))
+    if body.selected_ids:
+        pairs = [row_key('catalog', row) for row in body.selected_ids]
+        query = query.where(tuple_(Product.id, Packaging.id).in_(pairs))
     if key:
         query = query.where(or_(Product.id > key[0], and_(Product.id == key[0], Packaging.id > key[1])))
     found = list(db.execute(query.order_by(Product.id, Packaging.id).limit(body.limit + 1)))
@@ -176,7 +195,8 @@ def catalog(db: Session, body: StockIn, at: datetime, key: list[str] | None) -> 
     by_pack: dict[str, list[CompetitorOffer]] = {}
     for offer in offers:
         by_pack.setdefault(offer.packaging_id or '', []).append(offer)
-    rows = []
+    rows: list[dict[str, Any]] = []
+    exchange = Exchange(db) if body.include_import and selected else None
     for product, pack, brand in selected:
         evidence = by_pack.get(pack.id, [])
         has_own = pack.availability == 'in_stock' or product.availability == 'in_stock' and (product.id in approved or
@@ -191,12 +211,14 @@ def catalog(db: Session, body: StockIn, at: datetime, key: list[str] | None) -> 
                      'product_url': settings.site_url.rstrip('/') + '/product/' + product.slug + '/',
                      'origin': 'own' if has_own else 'supplier',
                      'offers': [offer_view(db, offer) for offer in evidence]})
+        if exchange:
+            rows[-1]['import_candidate'] = exchange.catalog(product, pack, brand)
     last = [selected[-1][0].id, selected[-1][1].id] if selected else None
     return rows, len(found) > body.limit, last
 
 
 def review(db: Session, body: StockIn, at: datetime, key: list[str] | None) -> tuple[list[dict[str, Any]], bool, list[str] | None]:
-    from app.catalog.competitors import offer_valid_until
+    from app.catalog.competitors import fresh_offers
 
     query = select(CompetitorOffer).where(or_(CompetitorOffer.product_id.is_(None),
                                                CompetitorOffer.packaging_id.is_(None)))
@@ -207,18 +229,26 @@ def review(db: Session, body: StockIn, at: datetime, key: list[str] | None) -> t
         query = query.where(CompetitorOffer.source == body.source)
     if body.brand.strip():
         query = query.where(CompetitorOffer.brand_name.contains(body.brand.strip(), autoescape=True))
+    if body.selected_ids:
+        query = query.where(CompetitorOffer.id.in_(body.selected_ids))
     if key:
         query = query.where(CompetitorOffer.id > key[0])
     found = list(db.scalars(query.order_by(CompetitorOffer.id).limit(body.limit + 1)))
     current = max(as_utc(at), as_utc(utcnow()))
-    rows = [{'id': offer.id, 'product_id': offer.product_id, 'packaging_id': offer.packaging_id,
+    displayed = found[:body.limit]
+    fresh_ids = set(db.scalars(fresh_offers(db, current).with_only_columns(CompetitorOffer.id)
+                               .where(CompetitorOffer.id.in_([offer.id for offer in displayed])))) if displayed else set()
+    rows: list[dict[str, Any]] = [{'id': offer.id, 'product_id': offer.product_id, 'packaging_id': offer.packaging_id,
              'name': offer.name, 'article': offer.catalog_number, 'cas': offer.cas,
              'manufacturer': offer.brand_name, 'purity': None, 'packaging': offer.pack or '',
              'availability': 'unknown', 'checked_at': iso(offer.seen_at), 'product_url': None,
-             'origin': 'supplier', 'fresh': offer_valid_until(db, offer) > current,
-             'reason': 'Проверьте производителя, артикул и фасовку. Создайте или исправьте карточку '
-                       'в каталоге и повторите проверку источника. Автоматическая публикация отключена.',
-             'offers': [offer_view(db, offer)]} for offer in found[:body.limit]]
+             'origin': 'supplier', 'fresh': offer.id in fresh_ids,
+             'reason': 'Проверьте производителя, артикул и фасовку. Автоматическая публикация отключена.',
+             'offers': [offer_view(db, offer)]} for offer in displayed]
+    if body.include_import and rows:
+        exchange = Exchange(db)
+        for row, offer in zip(rows, displayed, strict=True):
+            row['import_candidate'] = exchange.offer(offer)
     return rows, len(found) > body.limit, [found[body.limit - 1].id] if len(found) >= body.limit else None
 
 
@@ -230,7 +260,8 @@ def handle(db: Session, body: StockIn) -> dict[str, Any]:
     key = read_cursor(body, at)
     rows, more, last = (catalog if body.mode == 'catalog' else review)(db, body, at, key)
     return {'as_of': iso(at), 'items': rows, 'has_more': more,
-            'next_cursor': cursor_token(last, body, at) if more and last else None, 'sources': source_status(db)}
+            'next_cursor': cursor_token(last, body, at) if more and last else None,
+            'sources': source_status(db) if body.include_sources else []}
 
 
 @router.post('/crm/stock')

@@ -72,7 +72,7 @@ def test_vilax_chemical_reagents_are_discovered_and_bottle_pack_beats_sale_unit(
     assert len(result.offers) == 1
     offer = result.offers[0]
     assert (offer.brand_name, offer.catalog_number, offer.pack, offer.quantity, offer.price) == (
-        'Alpha', 'AL1852.0100', '100г', 2, '2 241 ₽')
+        'Alpha Chemika', 'AL1852.0100', '100г', 2, '2 241 ₽')
     assert len(result.tasks) == 1 and result.tasks[0]['url'] == url + '?PAGEN_1=2'
 
 

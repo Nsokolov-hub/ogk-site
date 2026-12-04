@@ -1,7 +1,7 @@
 """Frequent stock verification, separate from the long catalogue-discovery crawl.
 
 Chimmed's known manufacturers are rechecked through its public warehouse feed, including explicit delayed
-rows. Dia-m's already matched, published offers are revisited directly. The pass never creates products or
+rows. Dia-m's and Labteh's already matched, published offers are revisited directly. The pass never creates products or
 reconciles an entire supplier as empty: missing/uncertain rows expire under the short evidence lifetime, while
 explicit negative evidence is applied atomically with each page. Its durable queue survives worker restarts.
 """
@@ -20,20 +20,21 @@ from app.catalog import competitors
 from app.catalog.models import CompetitorOffer, Packaging, Product
 from app.catalog.settings import get_setting, set_setting
 from app.catalog.stock_availability import public_products
+from app.catalog.stock_sources import labteh
 from app.catalog.stock_sources.base import Page, ParseChanged, PublicClient, Refused
 from app.core.config import settings
 from app.core.db import as_utc, utcnow
 from app.core.logs import event
 
 logger = logging.getLogger(__name__)
-SUPPORTED = {'chimmed', 'diam'}
+_DETAIL_SOURCES = {'diam', 'labteh'}
+SUPPORTED = {'chimmed', *_DETAIL_SOURCES}
 RUN_KEY = 'competitor_refresh_run'
 RESULT_KEY = 'competitor_refresh_results'
 
 
 def configured(db: Session) -> list[str]:
-    sources = (get_setting(db, 'competitor_stock') or {}).get('sources') or []
-    return list(dict.fromkeys(source for source in sources if source in SUPPORTED))
+    return [source for source in competitors.stock_sources(db) if source in SUPPORTED]
 
 
 def due(db: Session, now: datetime | None = None) -> bool:
@@ -56,19 +57,19 @@ def start(db: Session, now: datetime) -> dict[str, Any]:
     tasks: list[dict[str, Any]] = []
     if 'chimmed' in sources:
         tasks.append({'s': 'chimmed', 'k': 'refresh-start'})
-    if 'diam' in sources:
+    if detail_sources := _DETAIL_SOURCES.intersection(sources):
         # Include expired observations too: a current positive page can restore legitimately renewed stock.
         # Only already matched, public products enter this verification lane; discovery owns other products.
         offers = db.scalars(select(CompetitorOffer).join(Packaging, and_(
             Packaging.id == CompetitorOffer.packaging_id, Packaging.product_id == CompetitorOffer.product_id))
             .join(Product, Product.id == CompetitorOffer.product_id).where(
-            CompetitorOffer.source == 'diam', public_products(db))
-            .order_by(CompetitorOffer.url, CompetitorOffer.external_id))
-        urls: dict[str, list[str]] = {}
+            CompetitorOffer.source.in_(detail_sources), public_products(db))
+            .order_by(CompetitorOffer.source, CompetitorOffer.url, CompetitorOffer.external_id))
+        urls: dict[tuple[str, str], list[str]] = {}
         for offer in offers:
-            urls.setdefault(offer.url, []).append(offer.external_id)
-        tasks.extend({'s': 'diam', 'url': url, 'page': 1, 'expected_ids': sorted(set(ids))}
-                     for url, ids in urls.items())
+            urls.setdefault((offer.source, offer.url), []).append(offer.external_id)
+        tasks.extend({'s': source, 'url': url, 'page': 1, 'expected_ids': sorted(set(ids))}
+                     for (source, url), ids in urls.items())
     return {'startedAt': now.isoformat(), 'queue': tasks,
             'scheduled': {source: [json.dumps(task, sort_keys=True) for task in tasks if task['s'] == source]
                           for source in sources},
@@ -83,6 +84,9 @@ def fetch(client: PublicClient, task: dict[str, Any], brands: competitors.Brands
         makers = [name for name in dict.fromkeys(competitors.chimmed_manufacturers(response.text))
                   if brands.find(name) is not None]
         return Page(tasks=[{'s': 'chimmed', 'k': 'list', 'm': name, 'letter': '', 'page': 1} for name in makers])
+    if source == 'labteh':
+        response = client.get(task['url'])
+        return labteh.detail(response.text, str(response.url), set(task['expected_ids']))
     # PublicClient deliberately implements the small get/post contract used by these adapters.
     page = competitors.SOURCES[source](client, task, lambda name: brands.find(name) is not None)  # type: ignore[arg-type]
     if source == 'diam':
@@ -97,7 +101,8 @@ def turn(sessions: sessionmaker[Session], seconds: float = competitors.TURN_SECO
         competitors.settle(db, utcnow(), [], utcnow())
         if not due(db):
             return None
-        run = get_setting(db, RUN_KEY) or start(db, utcnow())
+        saved = get_setting(db, RUN_KEY)
+        run = competitors.prune_run(saved, configured(db)) if saved else start(db, utcnow())
         set_setting(db, RUN_KEY, run)
         config = get_setting(db, 'competitor_stock') or {}
         pause_seconds = float(config.get('pause_seconds') or 2)
@@ -170,9 +175,10 @@ def turn(sessions: sessionmaker[Session], seconds: float = competitors.TURN_SECO
         now = utcnow()
         # This pass intentionally covers known brands/direct matched URLs, never all rows of a supplier.
         competitors.settle(db, now, [], datetime.fromisoformat(run['startedAt']))
+        previous = competitors.previous_source_results(get_setting(db, RESULT_KEY) or {}, run['stats'])
         result = {'startedAt': run['startedAt'], 'finishedAt': now.isoformat(), 'scope': 'known_stock',
-                  'sources': {source: {**stats, 'complete': not any((stats['refused'], stats['errors'],
-                              stats['truncated'], stats.get('incomplete')))} for source, stats in run['stats'].items()}}
+                  'sources': {**previous, **{source: {**stats, 'complete': not any((stats['refused'], stats['errors'],
+                              stats['truncated'], stats.get('incomplete')))} for source, stats in run['stats'].items()}}}
         set_setting(db, RESULT_KEY, result)
         set_setting(db, RUN_KEY, None)
     event(logger, 'stock_refreshed', **{source: stats['matched'] for source, stats in run['stats'].items()})

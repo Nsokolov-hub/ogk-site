@@ -50,8 +50,9 @@ def algimed_parse(content: str, url: str = ALGIMED) -> Page:
                 continue
             name, quantity = row[0].text(), row[quantity_column].text()
             if not re.fullmatch(r'\d+', quantity):
-                # An underscore/blank is unknown, rather than an explicit zero balance.
-                result.incomplete = 'algimed_stock_quantity_changed'
+                # The dated stock publication also uses a dash for an unreported quantity.
+                result.incomplete = ('algimed_stock_quantity_unconfirmed' if quantity in ('', '-', '–', '—', '_')
+                                     else 'algimed_stock_quantity_changed')
                 continue
             if int(quantity) <= 0:
                 continue
@@ -177,14 +178,14 @@ META = {
     'csdb': {'name': NAMES['csdb'], 'url': CSDB, 'origin': 'https://www.csdb.ru', 'paths': ['/price/'],
              'status': 'review_only', 'reason': 'PDF: только СПБ; производитель и артикул требуют проверки менеджером'},
     'hplc': {'name': NAMES['hplc'], 'url': 'https://www.shop.hplc.ru/', 'origin': 'https://www.shop.hplc.ru',
-             'paths': ['/', '/index.php'], 'status': 'needs_verification',
-             'reason': 'Проверяются открытые разделы и товарные карточки; цена без признака наличия не является остатком'},
+             'paths': ['/', '/index.php'], 'status': 'catalog_only',
+             'reason': 'В проверенных разделах есть цены и артикулы; подтверждённого остатка по позиции нет.'},
     'nevareaktiv': {'name': NAMES['nevareaktiv'], 'url': 'https://www.nevareaktiv.ru/',
-                    'origin': 'https://www.nevareaktiv.ru', 'paths': ['/', '/catalog/'], 'status': 'needs_verification',
-                    'reason': 'Проверяются разделы реактивов/стандартов и карточки; опубликованная цена не подтверждает остаток'},
+                    'origin': 'https://www.nevareaktiv.ru', 'paths': ['/', '/catalog/'], 'status': 'catalog_only',
+                    'reason': 'Карточки и прайс-лист дают ассортимент; опубликованные цены не подтверждают остатки.'},
     'lenreactiv': {'name': NAMES['lenreactiv'], 'url': 'https://lenreactiv.ru/shop/',
-                   'origin': 'https://lenreactiv.ru', 'paths': ['/shop/'], 'status': 'needs_verification',
-                   'reason': 'Проверяется открытый магазин; результат загрузки и подтверждение остатков показаны ниже'},
+                   'origin': 'https://lenreactiv.ru', 'paths': ['/shop/'], 'status': 'catalog_only',
+                   'reason': 'Открытый магазин даёт названия и цены; подтверждённого остатка по позиции нет.'},
 }
 SOURCES = {'algimed': algimed_page, 'csdb': csdb_page, 'hplc': hplc_page,
            'nevareaktiv': neva_page, 'lenreactiv': lenreactiv_page}

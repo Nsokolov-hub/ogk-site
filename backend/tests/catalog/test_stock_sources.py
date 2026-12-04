@@ -97,6 +97,24 @@ def test_labteh_reports_a_changed_layout_or_unverifiable_stock_identity():
     assert out.incomplete == 'manufacturer_identity_missing'
 
 
+@pytest.mark.parametrize(('title', 'brand', 'article', 'pack'), [
+    ('Реактив, 25 г, BIDEpharm, BD97866, CAS 5351-23-5, 1-87373', 'BIDEpharm', 'BD97866', '25 г'),
+    ('Стандарт ЕР A0040000 Ацебутолол гидрохлорид CRS (50 мг), CAS 34381-68-5, 1-90820',
+     'EDQM', 'A0040000', '50 мг'),
+    ('Стандарт USP 1002811 Ацетальдегид (3 x 1.1 мл), CAS 75-07-0, 2-24045',
+     'USP', '1002811', '3 x 1.1 мл'),
+    ('Натрий углекислый кислый, Ph.Eur., BP, USP, 5 кг, Sigma-Aldrich13433, CAS 144-55-8, 2-08897',
+     'Sigma-Aldrich', '13433', '5 кг'),
+])
+def test_labteh_recovers_real_manufacturer_title_formats(title, brand, article, pack):
+    identity = labteh.title_identity(title)
+    assert identity and (identity[0], identity[1], identity[3]) == (brand, article, pack)
+
+
+def test_labteh_does_not_infer_usp_manufacturer_from_grade():
+    assert labteh.title_identity('Пропиленгликоль соответствует USP 920070, CAS 57-55-6, 2-12345') is None
+
+
 def test_vilax_uses_only_stock_within_the_same_product_card():
     url = f'{vilax.ORIGIN}/catalog/oborudovanie_i_materialy/welch/'
     page = '''<h1>Welch</h1><p>Мы поставляем материалы со склада.</p>

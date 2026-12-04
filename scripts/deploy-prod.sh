@@ -129,7 +129,10 @@ remote_job up "compose stop worker && compose up -d --no-build --wait api && com
 # deploy/caddy is mounted into the running Caddy, so a changed config needs a restart (a new admin image already
 # recreated the container with it). The production Caddyfile has `admin off`, so `caddy reload` cannot reach it:
 # validate inside the container first, then restart — the site, the admin panel and the CRM pause for seconds.
-if [[ -z $admin ]] && ! git diff --quiet "$live" "$sha" -- deploy/caddy 2>/dev/null; then
+if [[ -n $admin ]]; then
+  step "Обновление контейнера Caddy с новой админкой"
+  remote "compose up -d --no-build --no-deps caddy"
+elif ! git diff --quiet "$live" "$sha" -- deploy/caddy 2>/dev/null; then
   step "Конфиг Caddy изменился: проверка и перезапуск Caddy (несколько секунд)"
   remote "compose exec -T caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1 | tail -1" |
     grep -q 'Valid configuration' || die "Caddy не принимает новый конфиг: работает прежний, см. compose exec caddy caddy validate"

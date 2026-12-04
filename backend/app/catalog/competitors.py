@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.catalog.models import Brand, BrandAlias, CompetitorOffer, Packaging, Product
 from app.catalog.normalize import brand_key, cas_or_none, clean_spaces, compact, parse_pack, split_pack_suffix
-from app.catalog.settings import get_setting, set_setting
+from app.catalog.settings import DEFAULTS, get_setting, set_setting
 from app.catalog.stock_sources.base import Offer, Page, ParseChanged, PublicClient, Refused, check_answer
 from app.catalog.stock_sources.registry import FIRST as EXTRA_FIRST
 from app.catalog.stock_sources.registry import META as EXTRA_META
@@ -233,6 +233,64 @@ SOURCES: dict[str, Callable[[httpx.Client, dict[str, Any], Callable[[str], bool]
 FIRST: dict[str, dict[str, Any]] = {'chimmed': {'s': 'chimmed', 'k': 'start'},
                                    'skygen': {'s': 'skygen', 'k': 'list', 'page': 1}, **EXTRA_FIRST}
 
+_RUN_STATUSES = {'supported', 'review_only'}
+_PAUSE_REASONS = {
+    'skygen': 'Автоматический доступ остановлен CAPTCHA. Для возобновления нужен доступный открытый склад или фид.',
+}
+
+
+def paused_sources(config: dict[str, Any]) -> list[str]:
+    # Older saved configurations predate pauses. Explicit [] allows an operator to resume the
+    # existing connector without changing the configured source list or discarding its history.
+    return list(config.get('paused_sources', DEFAULTS['competitor_stock']['paused_sources']))
+
+
+def _stock_sources(config: dict[str, Any]) -> list[str]:
+    paused = set(paused_sources(config))
+    return list(dict.fromkeys(source for source in config.get('sources') or ()
+                              if source in SOURCES and source in FIRST and source not in paused
+                              and META[source]['status'] in _RUN_STATUSES))
+
+
+def stock_sources(db: Session) -> list[str]:
+    return _stock_sources(get_setting(db, 'competitor_stock') or {})
+
+
+def source_metadata(db: Session) -> dict[str, dict[str, Any]]:
+    config = get_setting(db, 'competitor_stock') or {}
+    selected = set(config.get('sources') or ())
+    scheduled = set(_stock_sources(config))
+    each: dict[str, dict[str, Any]] = {}
+    for source, meta in META.items():
+        status = meta['status']
+        mode = 'active' if status == 'supported' else status
+        reason = meta.get('reason') or ''
+        if status in _RUN_STATUSES and source not in scheduled:
+            if source not in selected:
+                status = mode = 'disabled'
+                reason = 'Источник отключён в настройках обхода остатков.'
+            else:
+                status = mode = 'paused'
+                reason = _PAUSE_REASONS.get(source, 'Автоматическая проверка остатков приостановлена.')
+        each[source] = {**meta, 'status': status, 'reason': reason, 'stock_mode': mode,
+                        'stock_enabled': enabled() and source in scheduled}
+    return each
+
+
+def prune_run(run: dict[str, Any], sources: Iterable[str]) -> dict[str, Any]:
+    """Apply a stock configuration change to previously checkpointed tasks across a restart."""
+    allowed = set(sources)
+    return {**run, 'queue': [task for task in run['queue'] if task['s'] in allowed],
+            'stats': {key: value for key, value in run['stats'].items() if key in allowed},
+            'scheduled': {key: value for key, value in run.get('scheduled', {}).items() if key in allowed}}
+
+
+def previous_source_results(result: dict[str, Any], excluding: Iterable[str]) -> dict[str, Any]:
+    active_sources = set(excluding)
+    return {source: {'checked_at': result.get('finishedAt'), 'started_at': result.get('startedAt'), **outcome}
+            for source, outcome in (result.get('sources') or result.get('stats') or {}).items()
+            if source not in active_sources}
+
 
 # ── their brands → ours ──
 
@@ -392,6 +450,7 @@ def fresh_offers(db: Session, now: datetime | None = None):
     """One freshness rule for flags, admin, CRM lookup and request snapshots."""
     cutoff = (now or utcnow()) - fresh_delta(db)
     query = select(CompetitorOffer).where(
+        CompetitorOffer.source.in_(stock_sources(db)),
         CompetitorOffer.seen_at > cutoff,
         or_(CompetitorOffer.stock_updated_at.is_(None), CompetitorOffer.stock_updated_at > cutoff),
         or_(CompetitorOffer.quantity.is_(None), CompetitorOffer.quantity > 0))
@@ -475,6 +534,7 @@ def save(db: Session, source: str, offers: list[Offer], brands: Brands, now: dat
         row.name, row.cas, row.pack = offer.name or offer.catalog_number, offer.cas, (offer.pack or None)
         row.quantity, row.price, row.url = offer.quantity, (offer.price or '')[:60] or None, offer.url[:500]
         row.stock_updated_at = offer.stock_updated_at
+        row.identity_confirmed = not offer.review_only and offer.external_id not in ambiguous
         row.product_id, row.packaging_id, row.seen_at = product_id, pack_id, now
         if product_id:
             hits += 1
@@ -542,6 +602,8 @@ def due(db: Session, now: datetime | None = None) -> bool:
         return False
     if get_setting(db, 'competitor_run'):
         return True
+    if not stock_sources(db):
+        return False
     every = timedelta(days=float((get_setting(db, 'competitor_stock') or {}).get('every_days') or 3))
     last = (get_setting(db, 'competitor_results') or {}).get('finishedAt')
     return not last or (now or utcnow()) - datetime.fromisoformat(last) >= every
@@ -551,13 +613,21 @@ def active(db: Session) -> bool:
     return enabled() and bool(get_setting(db, 'competitor_run'))
 
 
+def request_run(db: Session) -> bool:
+    if get_setting(db, 'competitor_run') or not stock_sources(db):
+        return False
+    result = get_setting(db, 'competitor_results') or {}
+    set_setting(db, 'competitor_results', {**result, 'finishedAt': None,
+                                          'sources': previous_source_results(result, ())})
+    return True
+
+
 def start(db: Session, now: datetime) -> dict[str, Any]:
-    sources = list(dict.fromkeys(s for s in (get_setting(db, 'competitor_stock') or {}).get('sources') or []
-                                 if s in META))
-    return {'startedAt': now.isoformat(), 'queue': [dict(FIRST[s]) for s in sources if s in FIRST and s in SOURCES],
-            'scheduled': {s: [json.dumps(FIRST[s], sort_keys=True)] if s in FIRST else [] for s in sources},
+    sources = stock_sources(db)
+    return {'startedAt': now.isoformat(), 'queue': [dict(FIRST[s]) for s in sources],
+            'scheduled': {s: [json.dumps(FIRST[s], sort_keys=True)] for s in sources},
             'stats': {s: {'pages': 0, 'offers': 0, 'matched': 0, 'errors': 0, 'truncated': 0, 'refused': None,
-                          'incomplete': None if s in FIRST and s in SOURCES else META[s].get('reason', 'manual_source')}
+                          'incomplete': None}
                       for s in sources}}
 
 
@@ -605,7 +675,8 @@ def turn(sessions: sessionmaker[Session], seconds: float = TURN_SECONDS) -> dict
         settle(db, utcnow(), [], utcnow())
         if not due(db):
             return None
-        run = get_setting(db, 'competitor_run') or start(db, utcnow())
+        saved = get_setting(db, 'competitor_run')
+        run = prune_run(saved, stock_sources(db)) if saved else start(db, utcnow())
         set_setting(db, 'competitor_run', run)
         pause_seconds = float((get_setting(db, 'competitor_stock') or {}).get('pause_seconds') or 2.0)
         page_limit = int((get_setting(db, 'competitor_stock') or {}).get('max_pages_per_source') or 120)
@@ -677,9 +748,10 @@ def turn(sessions: sessionmaker[Session], seconds: float = TURN_SECONDS) -> dict
                     and not st['truncated'] and not st.get('incomplete')]
         gone = settle(db, now, finished, datetime.fromisoformat(run['startedAt']))
         products = _count_products(db)
+        previous = previous_source_results(get_setting(db, 'competitor_results') or {}, run['stats'])
         result = {'startedAt': run['startedAt'], 'finishedAt': now.isoformat(), 'left': gone,
-                  'sources': {s: {**st, 'products': products.get(s, 0), 'complete': s in finished}
-                              for s, st in run['stats'].items()}}
+                  'sources': {**previous, **{s: {**st, 'products': products.get(s, 0), 'complete': s in finished}
+                                            for s, st in run['stats'].items()}}}
         set_setting(db, 'competitor_results', result)
         set_setting(db, 'competitor_run', None)
     event(logger, 'competitor_checked', left=gone, **{s: st['matched'] for s, st in run['stats'].items()})
@@ -708,18 +780,24 @@ def run_all(sessions: sessionmaker[Session]) -> dict[str, Any] | None:
 # ── for the admin panel ──
 
 def status(db: Session) -> dict[str, Any]:
+    config = get_setting(db, 'competitor_stock') or {}
+    sources = _stock_sources(config)
     run = get_setting(db, 'competitor_run')
+    run = prune_run(run, sources) if run else None
     results = get_setting(db, 'competitor_results') or {}
     refresh = get_setting(db, 'competitor_refresh_run')
+    refresh = prune_run(refresh, sources) if refresh else None
     in_stock = db.scalar(select(func.count()).select_from(Product).where(
         Product.supplier_stock, Product.supplier_stock_until > utcnow())) or 0
     review = db.scalar(select(func.count()).select_from(fresh_offers(db).where(
         or_(CompetitorOffer.product_id.is_(None), CompetitorOffer.packaging_id.is_(None))).subquery())) or 0
-    return {'enabled': enabled(), 'settings': get_setting(db, 'competitor_stock'), 'last': results or None,
-            'running': {'startedAt': run['startedAt'], 'left': len(run['queue']), 'stats': run['stats']} if run else None,
-            'productsInStock': int(in_stock), 'pendingReview': int(review), 'names': NAMES, 'sources': META,
+    return {'enabled': enabled(), 'settings': {**config, 'paused_sources': paused_sources(config)}, 'last': results or None,
+            'running': {'startedAt': run['startedAt'], 'left': len(run['queue']), 'stats': run['stats']}
+            if run and run['stats'] else None,
+            'productsInStock': int(in_stock), 'pendingReview': int(review), 'names': NAMES,
+            'sources': source_metadata(db),
             'refresh': {'running': {'startedAt': refresh['startedAt'], 'left': len(refresh['queue']),
-                                    'stats': refresh['stats']} if refresh else None,
+                                    'stats': refresh['stats']} if refresh and refresh['stats'] else None,
                         'last': get_setting(db, 'competitor_refresh_results') or None}}
 
 

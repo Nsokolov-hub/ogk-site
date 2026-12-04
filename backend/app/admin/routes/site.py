@@ -74,7 +74,11 @@ RECOUNT = ('index_threshold', 'completeness_weights', 'hide_controlled')
 
 @router.get('/settings', dependencies=[requires('settings.read')])
 def read_settings(db: DB) -> dict[str, Any]:
+    from app.catalog.competitors import paused_sources
+
     out = {key: get_setting(db, key) for key in EDITABLE}
+    out['competitor_stock'] = {**out['competitor_stock'],
+                              'paused_sources': paused_sources(out['competitor_stock'])}
     out['integration'] = integration(db)
     out['server'] = {'environment': settings.environment, 'siteUrl': settings.site_url,
                      'salesEmail': settings.sales_email, 'alertEmails': settings.alert_emails}
@@ -87,7 +91,7 @@ class SettingIn(BaseModel):
 
 def check_setting(key: str, value: Any) -> Any:
     if key == 'competitor_stock':
-        from app.catalog.competitors import META
+        from app.catalog.competitors import META, paused_sources
 
         if not isinstance(value, dict):
             raise DomainError('VALUE_INVALID', 'Нужны настройки проверки складов', 422)
@@ -95,6 +99,12 @@ def check_setting(key: str, value: Any) -> Any:
         if not isinstance(sources, list) or any(not isinstance(s, str) or s not in META for s in sources):
             raise DomainError('VALUE_INVALID', 'Выберите известные источники', 422, 'sources')
         clean: dict[str, Any] = {'sources': list(dict.fromkeys(sources))}
+        paused = value.get('paused_sources', paused_sources({}))
+        if not isinstance(paused, list) or any(
+                not isinstance(source, str) or source not in META or META[source]['status'] == 'catalog_only'
+                for source in paused):
+            raise DomainError('VALUE_INVALID', 'Выберите поддерживаемые источники остатков', 422, 'paused_sources')
+        clean['paused_sources'] = list(dict.fromkeys(paused))
         for name, low, high in [('every_days', 0.25, 30), ('keep_days', 1, 30), ('pause_seconds', 2, 60),
                                 ('fresh_hours', 1, 48), ('refresh_hours', 0.5, 24)]:
             number = value.get(name, DEFAULTS['competitor_stock'][name])

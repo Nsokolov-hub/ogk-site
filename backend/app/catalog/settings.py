@@ -119,6 +119,7 @@ DEFAULTS: dict[str, Any] = {
     # ({"their name": "our brand slug"}).
     'competitor_stock': {'sources': ['chimmed', 'skygen', 'diam', 'labteh', 'algimed', 'csdb', 'laverna',
                                      'hplc', 'vilax', 'nevareaktiv', 'lenreactiv'],
+                         'paused_sources': ['skygen'],
                          'every_days': 1, 'pause_seconds': 2.0, 'max_pages_per_source': 120,
                          'keep_days': 10, 'fresh_hours': 6, 'refresh_hours': 2, 'brand_aliases': {}},
     # max_pages_per_source limits a worker batch, not the entire crawl: discovered pages are never dropped.

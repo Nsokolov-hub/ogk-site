@@ -18,22 +18,33 @@ from app.catalog.stock_sources.html import Document, header_table, identity, lin
 ORIGIN = 'https://labteh.com'
 START = f'{ORIGIN}/catalog/khimicheskie-reaktivy/'
 PREFIXES = ('/catalog/khimicheskie-reaktivy/', '/catalog/standarty/')
-_BRAND = r'Sigma[- ]Aldrich|Sigma|Supelco|USP|EP|EDQM|Pharmaffiliates|Pharmafiliates|Scharlau|Alpha Chemika|CDH|СDH|Macklin|Aladdin|BLDpharm|Tekkim|Dr\.? Ehrenstorfer'
-_IDENTITY = re.compile(rf'(?P<brand>{_BRAND})\s+(?P<number>[A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:,|\(|$)', re.I)
+_BRAND = (r'Sigma\s*[-–—]\s*Aldrich|Sigma Aldrich|Sigma|Supelco|Pharmaffiliates|Pharmafiliates|'
+          r'Scharlau|Alpha Chemika|CDH|СDH|Macklin|Aladdin|BIDEpharm|BLDpharm|Tekkim|Dr\.? Ehrenstorfer')
+_IDENTITY = re.compile(rf'\b(?P<brand>{_BRAND})(?:\s*,\s*|\s+|(?<=Aldrich)(?=[0-9]))'
+                       r'(?P<number>[A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:,|\(|$)', re.I)
+_STANDARD = re.compile(r'^Стандарт\s+(?:(?P<usp>USP)\s+(?P<usp_number>\d{7})|'
+                       r'(?:EP|ЕР|EDQM)\s+(?P<edqm_number>[A-Z]\d{7}))\s+(?P<title>.+)$', re.I)
 _PACK = re.compile(r'(?:\d+\s*[xх×]\s*)?\d+(?:[.,]\d+)?\s*(?:мкг|мг|кг|г|мкл|мл|л|шт\.?|mg|kg|g|ml|l)\b', re.I)
+_DEALER_SKU = re.compile(r',\s*(\d-\d{5})\s*$')
 
 
 def title_identity(title: str) -> tuple[str, str, str | None, str | None] | None:
     # Manufacturer identity precedes CAS; the final «2-xxxxx» is Лабтех's own SKU.
-    head = re.split(r'\bCAS\b', title, maxsplit=1, flags=re.I)[0]
+    head = re.split(r'\bCAS\b', _DEALER_SKU.sub('', title), maxsplit=1, flags=re.I)[0]
+    cas_match = re.search(r'\bCAS\s*:?\s*(\d{2,7}-\d{2}-\d)\b', title, re.I)
+    cas = cas_or_none(cas_match[1]) if cas_match else None
+    if standard := _STANDARD.match(head):
+        brand = 'USP' if standard['usp'] else 'EDQM'
+        packs = _PACK.findall(standard['title'])
+        return brand, standard['usp_number'] or standard['edqm_number'], cas, packs[0] if packs else None
     matches = list(_IDENTITY.finditer(head))
     if not matches:
         return None
     match = matches[-1]
-    cas_match = re.search(r'\bCAS\s*:?\s*(\d{2,7}-\d{2}-\d)', title, re.I)
+    if not any(char.isdigit() for char in match['number']):
+        return None
     packs = list(_PACK.finditer(head[:match.start()]))
-    return match['brand'], match['number'], cas_or_none(cas_match[1]) if cas_match else None, \
-        packs[-1].group() if packs else None
+    return match['brand'], match['number'], cas, packs[-1].group() if packs else None
 
 
 def parse(page: str, url: str) -> Page:
@@ -98,3 +109,37 @@ def parse(page: str, url: str) -> Page:
 
 def page(client: httpx.Client, task: dict[str, Any], wanted: Callable[[str], bool]) -> Page:
     return parse(check_answer(client.get(task['url'])).text, task['url'])
+
+
+def detail(content: str, url: str, expected_ids: set[str]) -> Page:
+    """Recheck the specific pack by linking the product heading to its one dealer-SKU row."""
+    root = Document(content).root
+    headings = root.find('h1')
+    if len(headings) != 1:
+        raise ParseChanged('labteh_detail_heading_missing')
+    title = headings[0].text()
+    dealer = _DEALER_SKU.search(title)
+    manufacturer = title_identity(title)
+    if not dealer or not manufacturer:
+        raise ParseChanged('labteh_detail_identity_missing')
+    brand, article, cas, pack = manufacturer
+    key = identity(url, article, pack)
+    if key not in expected_ids:
+        raise ParseChanged('labteh_detail_identity_changed')
+    matches: list[tuple[str, str | None]] = []
+    for headers, table_rows in header_table(root, ('каталожный номер', 'срок поставки')):
+        item = next(i for i, value in enumerate(headers) if 'каталожный номер' in value)
+        shipping = next(i for i, value in enumerate(headers) if 'срок поставки' in value)
+        price = next((i for i, value in enumerate(headers) if 'цена' in value), None)
+        matches.extend((row[shipping].text(), row[price].text() if price is not None else None)
+                       for row in table_rows if len(row) == len(headers) and row[item].text() == dealer[1])
+    if len(matches) != 1:
+        raise ParseChanged('labteh_detail_stock_row_missing')
+    label, price_label = matches[0]
+    available, quantity = positive(label)
+    if available:
+        return Page(offers=[Offer(key, brand, article, title, url, cas=cas, pack=pack, quantity=quantity,
+                                  price=price_label)])
+    if quantity == 0 or negative(label):
+        return Page(unavailable_ids=[key])
+    return Page(incomplete='labteh_detail_stock_unconfirmed')

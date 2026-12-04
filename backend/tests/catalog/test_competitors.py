@@ -123,7 +123,7 @@ def sites(monkeypatch, sessions) -> FakeSites:
     monkeypatch.setattr(settings, 'competitor_stock_enabled', True)
     with sessions.begin() as db:
         set_setting(db, 'competitor_stock', {**get_setting(db, 'competitor_stock'),
-                                            'sources': ['chimmed', 'skygen']})
+                                            'sources': ['chimmed', 'skygen'], 'paused_sources': []})
     return fake
 
 
@@ -146,6 +146,7 @@ def product(db, brand: Brand, number: str, packs: tuple[str, ...] = (), default_
 @pytest.fixture
 def catalog(sessions):
     with sessions.begin() as db:
+        set_setting(db, 'competitor_stock', {**get_setting(db, 'competitor_stock'), 'paused_sources': []})
         brands = {slug: Brand(slug=slug, name=name) for slug, name in
                   (('edqm', 'EDQM'), ('sigma-aldrich', 'Sigma-Aldrich'), ('agilent', 'Agilent'),
                    ('waters', 'Waters'))}

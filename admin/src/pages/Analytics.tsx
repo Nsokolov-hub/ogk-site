@@ -414,6 +414,7 @@ interface SupplierStats {
   products?: number;
   complete?: boolean;
   withdrawn?: number;
+  checked_at?: string | null;
 }
 interface SupplierState {
   enabled: boolean;
@@ -427,17 +428,22 @@ interface SupplierState {
   productsInStock: number;
   pendingReview: number;
   names: Record<string, string>;
-  sources: Record<string, { name: string; url: string; status: string; reason?: string }>;
+  sources: Record<string, { name: string; url: string; status: string; reason?: string; stock_mode?: string }>;
 }
 
 const SOURCE_STATUS: Record<string, string> = {
-  supported: 'Поддерживается',
+  active: 'Активен',
+  supported: 'Активен',
   review_only: 'Проверка менеджером',
+  catalog_only: 'Только ассортимент',
+  paused: 'Приостановлен',
+  disabled: 'Отключён',
   needs_verification: 'Нужно подтверждение',
   temporarily_unavailable: 'Временно недоступен',
 };
 
 function supplierReason(reason: string) {
+  if (reason === 'algimed_stock_quantity_unconfirmed') return 'В таблице есть строка без указанного количества.';
   if (reason.includes('no_stock_evidence') || reason.includes('no_verified_public_stock')) return 'В открытых карточках нет подтверждённого остатка.';
   if (reason.includes('manufacturer_and_article')) return 'В списке нет производителя и заводского артикула: нужна проверка менеджера.';
   if (reason.includes('requested_category_empty')) return 'Исходный раздел пуст; проверка продолжена по открытым ссылкам каталога.';
@@ -483,7 +489,7 @@ function SupplierCheck({ admin }: { admin: boolean }) {
         На сайте «В наличии» по складам поставщиков: {s.productsInStock} товаров.
       </p>
       <p className="muted">
-        Перепроверка известного наличия Химмеда и Диаэм — каждые {s.settings.refresh_hours ?? 2} ч., независимо от полного обхода каталога.
+        Перепроверка известного наличия Химмеда, Диаэм и Лабтеха — каждые {s.settings.refresh_hours ?? 2} ч., независимо от полного обхода каталога.
         {' '}{s.refresh?.running
           ? `Сейчас идёт перепроверка с ${formatDate(s.refresh.running.startedAt)} · осталось страниц: ${s.refresh.running.left}.`
           : s.refresh?.last?.finishedAt
@@ -510,16 +516,19 @@ function SupplierCheck({ admin }: { admin: boolean }) {
           </thead>
           <tbody>
             {sources.map((source) => {
-              const st = stats[source];
-              const refreshed = refreshStats[source];
               const metadata = s.sources?.[source];
               const selected = s.settings.sources.includes(source);
+              const mode = metadata?.stock_mode ?? (selected ? metadata?.status : 'disabled');
+              const inactive = mode === 'catalog_only' || mode === 'paused' || mode === 'disabled';
+              const st = inactive ? s.last?.sources[source] : stats[source];
+              const refreshed = inactive ? undefined : refreshStats[source];
+              const checkedAt = st?.checked_at ?? s.last?.finishedAt;
               return (
               <tr key={source}>
                 <td>{metadata?.url ? <a href={metadata.url} target="_blank" rel="noopener noreferrer">{s.names[source] ?? source}</a> : s.names[source] ?? source}</td>
                 <td>
-                  <Badge tone={!selected ? 'neutral' : metadata?.status === 'supported' ? 'good' : 'warn'}>
-                    {!selected ? 'Отключён' : SOURCE_STATUS[metadata?.status ?? ''] ?? 'Настроен'}
+                  <Badge tone={inactive ? 'neutral' : mode === 'active' || mode === 'supported' ? 'good' : 'warn'}>
+                    {SOURCE_STATUS[mode ?? ''] ?? 'Настроен'}
                   </Badge>
                   {metadata?.reason ? <div className="muted small">{supplierReason(metadata.reason)}</div> : null}
                 </td>
@@ -527,7 +536,9 @@ function SupplierCheck({ admin }: { admin: boolean }) {
                 <td>{st?.offers ?? '—'}</td>
                 <td>{st?.matched ?? '—'}</td>
                 <td>
-                  {!st ? (
+                  {inactive ? (
+                    checkedAt && st ? <div className="muted small">Последний обход {formatDate(checkedAt)}</div> : null
+                  ) : !st ? (
                     <Badge tone="neutral">Ещё не проверялся</Badge>
                   ) : st.refused ? (
                     <><Badge tone="bad">Доступ ограничен ({st.refused})</Badge><div className="muted small">Прежнее подтверждение истекает не позднее чем через {s.settings.fresh_hours ?? 6} ч. после получения.</div></>
@@ -542,8 +553,8 @@ function SupplierCheck({ admin }: { admin: boolean }) {
                   ) : (
                     <Badge tone="good">проверен полностью</Badge>
                   )}
-                  {st?.incomplete ? <div className="muted small">{supplierReason(st.incomplete)}</div> : null}
-                  {st?.truncated ? <div className="muted small">Проверка ограничена: {st.truncated} запросов.</div> : null}
+                  {!inactive && st?.incomplete ? <div className="muted small">{supplierReason(st.incomplete)}</div> : null}
+                  {!inactive && st?.truncated ? <div className="muted small">Достигнут лимит поставщика: {st.truncated} выборок.</div> : null}
                   {refreshed ? <div className="muted small">
                     Перепроверка известного наличия: {s.refresh?.running?.stats[source] ? 'идёт' : 'завершена'}.
                     {' '}Страниц: {refreshed.pages}; подтверждено: {refreshed.offers}; снято подтверждений: {refreshed.withdrawn ?? 0}.
