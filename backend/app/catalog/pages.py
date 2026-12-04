@@ -11,6 +11,7 @@ from sqlalchemy import Select, and_, func, literal, literal_column, or_, select,
 from sqlalchemy.orm import Session
 
 from app.catalog import cas_pages as cas_build
+from app.catalog.identity import indexed_as_alias
 from app.catalog.models import (
     Brand,
     CasPage,
@@ -362,6 +363,24 @@ def brands(db: Session) -> list[dict[str, Any]]:
     return [brand_out(db, row) for row in rows]
 
 
+def _featured_product_links(db: Session, brand: Brand, lang: str) -> list[dict[str, str]]:
+    ids = dict.fromkeys((get_setting(db, 'brand_featured_products') or {}).get(brand.slug) or [])
+    if not ids:
+        return []
+    products = db.scalars(select(Product).where(
+        Product.id.in_(ids), Product.brand_id == brand.id, Product.status == 'published',
+        Product.controlled.is_(None), Product.discontinued.is_(False), Product.indexable.is_(True)))
+    by_id = {p.id: p for p in products if not indexed_as_alias(db, p)
+             and (lang != 'en' or not p.unique_description or bool((p.texts or {}).get('en')))}
+    links = []
+    for identifier in ids:
+        if product := by_id.get(identifier):
+            name = product.name_en if lang == 'en' else product.name_ru or product.name_en
+            links.append({'id': product.id, 'slug': product.slug, 'name': name,
+                          'catalogNumber': product.catalog_number})
+    return links
+
+
 def brand_page(db: Session, slug: str, lang: str, *, include_hidden: bool = False) -> dict[str, Any]:
     """``include_hidden`` — the preview of a page not published yet (the admin panel's signed link)."""
     statement = select(Brand).where(Brand.slug == slug)
@@ -369,15 +388,18 @@ def brand_page(db: Session, slug: str, lang: str, *, include_hidden: bool = Fals
     if row is None or row.merged_into_id:
         target = db.get(Brand, row.merged_into_id) if row is not None and row.merged_into_id else None
         return {'moved': target.slug if target else moved(db, 'brand', slug, Brand)}
-    top = list(db.scalars(select(Product).where(Product.brand_id == row.id, visible(db))
-                          .order_by(Product.popularity.desc()).limit(8)))
+    featured = _featured_product_links(db, row, lang)
+    top = select(Product).where(Product.brand_id == row.id, visible(db))
+    if featured:
+        top = top.where(Product.id.not_in([item['id'] for item in featured]))
+    popular = list(db.scalars(top.order_by(Product.popularity.desc()).limit(8)))
     counted = db.execute(select(Category.path, func.count()).select_from(ProductCategory)
                          .join(Category, Category.id == ProductCategory.category_id)
                          .join(Product, Product.id == ProductCategory.product_id)
                          .where(Product.brand_id == row.id, ProductCategory.is_primary.is_(True), visible(db))
                          .group_by(Category.path).order_by(func.count().desc())).all()
     linked = ((get_setting(db, 'cas_links') or {}).get('brands') or {}).get(row.slug) or []
-    return {'brand': brand_out(db, row), 'products': previews(db, top, lang),
+    return {'brand': brand_out(db, row), 'products': previews(db, popular, lang), 'featuredProducts': featured,
             'categories': [{'slug': path, 'count': n} for path, n in counted], 'casPages': cas_refs(db, linked)}
 
 

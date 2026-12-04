@@ -79,6 +79,32 @@ def test_tree_brands_substances_and_categories(client, seeded):
     assert page['items'][0]['substance']['role'] == 'api'
 
 
+def test_brand_features_reviewed_indexable_products_in_editorial_order(client, seeded):
+    with seeded.begin() as db:
+        rows = {p.catalog_number: p for p in db.scalars(select(Product).where(
+            Product.catalog_number.in_(['Y0001897', 'P0300000', '1100000'])))}
+        first, second, unrelated = (rows[n] for n in ('P0300000', 'Y0001897', '1100000'))
+        first.indexable = second.indexable = unrelated.indexable = True
+        first_slug = first.slug = 'edqm-p0300000-updated'
+        second_slug = second.slug
+        first.unique_description = True
+        first.texts = {'ru': {'description': ['Моноязычная карточка.']}}
+        set_setting(db, 'brand_featured_products', {'edqm': [first.id, unrelated.id, second.id, first.id, 'missing']})
+
+    page = client.get(f'{URL}/brands/edqm').json()
+    assert [link['slug'] for link in page['featuredProducts']] == [first_slug, second_slug]
+    assert [link['catalogNumber'] for link in page['featuredProducts']] == ['P0300000', 'Y0001897']
+    assert {first_slug, second_slug}.isdisjoint(p['slug'] for p in page['products'])
+    english = client.get(f'{URL}/brands/edqm', params={'lang': 'en'}).json()
+    assert [link['slug'] for link in english['featuredProducts']] == [second_slug]
+    assert client.get(f'{URL}/brands/usp').json()['featuredProducts'] == []
+
+    with seeded.begin() as db:
+        db.scalar(select(Product).where(Product.slug == first_slug)).controlled = 'pp681'
+        db.scalar(select(Product).where(Product.slug == second_slug)).indexable = False
+    assert client.get(f'{URL}/brands/edqm').json()['featuredProducts'] == []
+
+
 def test_sitemap_lists_only_indexable_cards_and_feed_skips_controlled(client, seeded):
     sitemap = client.get(f'{URL}/catalog/sitemap').json()
     with seeded() as db:

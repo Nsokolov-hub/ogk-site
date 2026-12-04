@@ -74,6 +74,15 @@ export default async function BrandPage({ params, searchParams }: Props) {
         .filter((g) => g.label)
         .slice(0, 8);
   const h2 = 'text-h3 font-medium text-text';
+  const allItems = (
+    <Link
+      href={`/catalog/?brand=${b.slug}`}
+      className="inline-flex items-center gap-2 text-body font-medium text-accent transition-colors hover:text-accent-hover"
+    >
+      {t('page.allItems', { count: data.count })}
+      <ArrowRight aria-hidden size={18} strokeWidth={1.5} />
+    </Link>
+  );
 
   return (
     <>
@@ -128,19 +137,37 @@ export default async function BrandPage({ params, searchParams }: Props) {
             </ul>
           </section>
 
+          {data.featuredProducts.length ? (
+            <section aria-labelledby="brand-featured-products">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <h2 id="brand-featured-products" className={h2}>
+                  {t('page.featured', { brand: b.name })}
+                </h2>
+                {!data.products.length ? allItems : null}
+              </div>
+              <ul className="mt-6 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+                {data.featuredProducts.map((product) => (
+                  <li key={product.id}>
+                    <Link
+                      href={`/product/${product.slug}/`}
+                      className="inline-flex flex-wrap items-baseline gap-x-2 py-1 text-body font-medium text-accent hover:underline"
+                    >
+                      <span>{product.name}</span>
+                      <span className="text-small text-text-secondary">{product.catalogNumber}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
           {data.products.length ? (
             <section aria-labelledby="brand-products">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <h2 id="brand-products" className={h2}>
                   {t('page.popular', { brand: b.name })}
                 </h2>
-                <Link
-                  href={`/catalog/?brand=${b.slug}`}
-                  className="inline-flex items-center gap-2 text-body font-medium text-accent transition-colors hover:text-accent-hover"
-                >
-                  {t('page.allItems', { count: data.count })}
-                  <ArrowRight aria-hidden size={18} strokeWidth={1.5} />
-                </Link>
+                {allItems}
               </div>
               <ul className="mt-6 grid gap-3 sm:grid-cols-2 md:gap-6 lg:grid-cols-3 xl:grid-cols-4">
                 {data.products.map((p) => (
@@ -150,7 +177,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
                 ))}
               </ul>
             </section>
-          ) : (
+          ) : !data.featuredProducts.length ? (
             <section aria-labelledby="brand-products" className="rounded-block bg-surface p-6 md:p-10">
               <h2 id="brand-products" className={h2}>
                 {t('page.noItemsTitle', { brand: b.name })}
@@ -160,7 +187,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
                 {t('page.sendList')}
               </Button>
             </section>
-          )}
+          ) : null}
 
           {data.casPages.length ? (
             <section aria-labelledby="brand-substances">

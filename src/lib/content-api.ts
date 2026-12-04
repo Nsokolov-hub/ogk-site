@@ -47,6 +47,7 @@ export interface BrandPageData {
   brand: BrandContent;
   count: number;
   products: ProductPreview[];
+  featuredProducts: Schemas['FeaturedProduct'][];
   /** Подкатегории каталога, где представлен бренд, с числом позиций */
   categories: { slug: string; count: number }[];
   /** Вещества бренда по CAS: ссылки на страницы /cas/<cas>/ */
@@ -63,7 +64,8 @@ export async function getBrandPage(slug: string, locale: Locale, preview?: strin
   if (!data?.brand) return null;
   const brand = brandContentFor(data.brand, locale);
   if (!brand) return null;
-  return { brand, count: data.brand.count, products: data.products, categories: data.categories ?? [], casPages: data.casPages ?? [] };
+  return { brand, count: data.brand.count, products: data.products, featuredProducts: data.featuredProducts ?? [],
+    categories: data.categories ?? [], casPages: data.casPages ?? [] };
 }
 
 // ── услуги ──

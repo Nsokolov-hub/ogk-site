@@ -78,6 +78,8 @@ DEFAULTS: dict[str, Any] = {
     'completeness_weights': {'identity': 20, 'image': 15, 'description': 25, 'document': 15, 'link': 10,
                              'storage': 15},
     'index_threshold': 70,
+    # Editorial selection: brand slug → ordered IDs of reviewed product cards.
+    'brand_featured_products': {},
     # TZ 5.2.1: products of the lists are hidden from the storefront, search, Sitemap and the feed.
     'hide_controlled': True,
     # TZ 15.4: categories (path prefixes) and brands of the Yandex Direct feed; empty brands — all.

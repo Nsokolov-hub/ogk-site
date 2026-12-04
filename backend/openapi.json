@@ -2021,6 +2021,13 @@
             "type": "array",
             "title": "Products"
           },
+          "featuredProducts": {
+            "items": {
+              "$ref": "#/components/schemas/FeaturedProduct"
+            },
+            "type": "array",
+            "title": "Featuredproducts"
+          },
           "categories": {
             "items": {
               "$ref": "#/components/schemas/CountedPath"
@@ -2863,6 +2870,34 @@
           "selected"
         ],
         "title": "FacetValue"
+      },
+      "FeaturedProduct": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "catalogNumber": {
+            "type": "string",
+            "title": "Catalognumber"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "catalogNumber"
+        ],
+        "title": "FeaturedProduct"
       },
       "FeedItem": {
         "properties": {

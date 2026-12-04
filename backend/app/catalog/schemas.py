@@ -390,10 +390,18 @@ class CountedPath(Out):
     count: int
 
 
+class FeaturedProduct(Out):
+    id: str
+    slug: str
+    name: str
+    catalogNumber: str
+
+
 class BrandPage(Out):
     moved: str | None = None
     brand: BrandOut | None = None
     products: list[ProductPreview] = Field(default_factory=list)
+    featuredProducts: list[FeaturedProduct] = Field(default_factory=list)
     categories: list[CountedPath] = Field(default_factory=list)
     # CAS pages of the brand's substances with the most offers.
     casPages: list[CasRef] = Field(default_factory=list)
