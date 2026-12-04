@@ -74,6 +74,15 @@ export default async function BrandPage({ params, searchParams }: Props) {
         .filter((g) => g.label)
         .slice(0, 8);
   const h2 = 'text-h3 font-medium text-text';
+  const allItems = (
+    <Link
+      href={`/catalog/?brand=${b.slug}`}
+      className="inline-flex items-center gap-2 text-body font-medium text-accent transition-colors hover:text-accent-hover"
+    >
+      {t('page.allItems', { count: data.count })}
+      <ArrowRight aria-hidden size={18} strokeWidth={1.5} />
+    </Link>
+  );
 
   return (
     <>
@@ -130,9 +139,12 @@ export default async function BrandPage({ params, searchParams }: Props) {
 
           {data.featuredProducts.length ? (
             <section aria-labelledby="brand-featured-products">
-              <h2 id="brand-featured-products" className={h2}>
-                {t('page.featured', { brand: b.name })}
-              </h2>
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <h2 id="brand-featured-products" className={h2}>
+                  {t('page.featured', { brand: b.name })}
+                </h2>
+                {!data.products.length ? allItems : null}
+              </div>
               <ul className="mt-6 grid gap-x-8 gap-y-3 sm:grid-cols-2">
                 {data.featuredProducts.map((product) => (
                   <li key={product.id}>
@@ -155,13 +167,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
                 <h2 id="brand-products" className={h2}>
                   {t('page.popular', { brand: b.name })}
                 </h2>
-                <Link
-                  href={`/catalog/?brand=${b.slug}`}
-                  className="inline-flex items-center gap-2 text-body font-medium text-accent transition-colors hover:text-accent-hover"
-                >
-                  {t('page.allItems', { count: data.count })}
-                  <ArrowRight aria-hidden size={18} strokeWidth={1.5} />
-                </Link>
+                {allItems}
               </div>
               <ul className="mt-6 grid gap-3 sm:grid-cols-2 md:gap-6 lg:grid-cols-3 xl:grid-cols-4">
                 {data.products.map((p) => (
