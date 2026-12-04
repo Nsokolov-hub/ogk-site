@@ -260,6 +260,8 @@ class CompetitorOffer(Entity):
     seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     # A published stock-list date is different from the time we downloaded that list.
     stock_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # None predates source identity flags; False marks rows which the parser retained only as a review hint.
+    identity_confirmed: Mapped[bool | None] = mapped_column(Boolean)
 
 
 class ProductCategory(Base):

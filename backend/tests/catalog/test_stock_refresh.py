@@ -11,6 +11,8 @@ from sqlalchemy import select
 from app.catalog import competitors, stock_refresh
 from app.catalog.models import Brand, CompetitorOffer, Packaging, Product
 from app.catalog.settings import get_setting, set_setting
+from app.catalog.stock_sources import labteh
+from app.catalog.stock_sources.html import identity
 from app.core.config import settings
 from app.core.db import as_utc, utcnow
 from tests.catalog.test_competitors import product
@@ -179,3 +181,50 @@ def test_disabled_refresh_still_expires_old_evidence_without_network(sessions, r
         bad = db.get(Product, known_stock[0])
         assert bad and not bad.supplier_stock
         assert db.scalar(select(CompetitorOffer).where(CompetitorOffer.external_id == '16914295'))
+
+
+@pytest.mark.parametrize(('marker', 'retained', 'incomplete'), [
+    ('В наличии', True, None),
+    ('10–12 нед.', False, None),
+    ('По запросу', True, 'labteh_detail_stock_unconfirmed'),
+])
+def test_labteh_rechecks_only_the_confirmed_dealer_sku_row(
+        sessions, refresh_config, monkeypatch, marker, retained, incomplete):
+    url = f'{labteh.START}sigma/sample/'
+    before = utcnow() - timedelta(hours=5)
+    key = identity(url, '62840', '100 г')
+    with sessions.begin() as db:
+        set_setting(db, 'competitor_stock', {**get_setting(db, 'competitor_stock'), 'sources': ['labteh']})
+        brand = Brand(name='Sigma-Aldrich', slug='sigma-aldrich')
+        db.add(brand)
+        db.flush()
+        item = product(db, brand, '62840', packs=('62840-100G',), default_pack='100 g')
+        competitors.save(db, 'labteh', [competitors.Offer(
+            key, 'Sigma-Aldrich', '62840', 'L-Лизин, 100 г', url, pack='100 г')], competitors.Brands(db), before)
+        assert item.supplier_stock
+    requested = []
+
+    def handle(request):
+        requested.append(str(request.url))
+        if request.url.path == '/robots.txt':
+            return httpx.Response(404)
+        assert str(request.url) == url
+        return httpx.Response(200, text=f'''
+            <h1>L-Лизин, 98+%, 100 г, Sigma-Aldrich 62840, CAS 56-87-1, 2-03708</h1>
+            <table><tr><th>Каталожный номер</th><th>Цена без НДС</th><th>Срок поставки</th></tr>
+            <tr><td>2-00000</td><td>100 ₽</td><td>В наличии</td></tr>
+            <tr><td>2-03708</td><td>100 ₽</td><td>{marker}</td></tr></table>''')
+
+    monkeypatch.setattr(competitors, 'http_client', lambda: httpx.Client(transport=httpx.MockTransport(handle)))
+    result = stock_refresh.turn(sessions, seconds=3600)
+    assert result and result['sources']['labteh']['pages'] == 1
+    assert result['sources']['labteh']['incomplete'] == incomplete
+    assert result['sources']['labteh']['withdrawn'] == int(not retained)
+    with sessions() as db:
+        offer = db.scalar(select(CompetitorOffer).where(CompetitorOffer.external_id == key))
+        if retained:
+            assert offer
+            assert (as_utc(offer.seen_at) > before) == (incomplete is None)
+        else:
+            assert offer is None
+    assert requested == [f'{labteh.ORIGIN}/robots.txt', url]

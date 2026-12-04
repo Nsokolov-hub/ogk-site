@@ -8,6 +8,7 @@ from sqlalchemy import select
 from app.catalog import competitors
 from app.catalog.models import Brand, CompetitorOffer, Packaging, Product, shown_availability
 from app.catalog.settings import get_setting, set_setting
+from app.catalog.stock_sources import dia_m
 from app.catalog.stock_sources.base import Offer, Page
 from app.core.db import as_utc, utcnow
 
@@ -56,7 +57,7 @@ def test_explicit_negative_wins_inside_incomplete_crawl_and_preserves_other_stoc
         competitors.save_page(db, 'chimmed', Page(offers=[offer()]), brands, utcnow())
         assert p.supplier_stock
         if other_supplier:
-            competitors.save_page(db, 'skygen', Page(offers=[offer(competitors.SKYGEN + '/catalog/a/')]), brands, utcnow())
+            competitors.save_page(db, 'diam', Page(offers=[offer(f'{dia_m.START}a/')]), brands, utcnow())
         if own_stock:
             p.availability = 'in_stock'
         p.needs_index = False
@@ -89,14 +90,14 @@ def test_bad_source_cache_is_quarantined_without_changing_raw_rows_or_other_sour
         p = product(db)
         brands = competitors.Brands(db)
         competitors.save_page(db, 'chimmed', Page(offers=[offer()]), brands, now - timedelta(hours=1))
-        competitors.save_page(db, 'skygen', Page(offers=[offer(competitors.SKYGEN + '/catalog/a/')]), brands, now)
+        competitors.save_page(db, 'diam', Page(offers=[offer(f'{dia_m.START}a/')]), brands, now)
         set_setting(db, 'competitor_evidence_since', {'chimmed': now.isoformat()})
         competitors._refresh_flags(db, now)
         old = db.scalar(select(CompetitorOffer).where(CompetitorOffer.source == 'chimmed'))
         assert old and as_utc(old.seen_at) == now - timedelta(hours=1)
         assert competitors.offer_valid_until(db, old) == now
-        assert {r.source for r in db.scalars(competitors.fresh_offers(db, now))} == {'skygen'}
+        assert {r.source for r in db.scalars(competitors.fresh_offers(db, now))} == {'diam'}
         assert p.supplier_stock  # The valid independent supplier still counts.
         competitors.save_page(db, 'chimmed', Page(offers=[offer()]), brands, now + timedelta(seconds=1))
-        assert {r.source for r in db.scalars(competitors.fresh_offers(db, now))} == {'chimmed', 'skygen'}
+        assert {r.source for r in db.scalars(competitors.fresh_offers(db, now))} == {'chimmed', 'diam'}
         assert old.id == db.scalar(select(CompetitorOffer.id).where(CompetitorOffer.source == 'chimmed'))

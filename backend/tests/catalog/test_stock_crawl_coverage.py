@@ -2,8 +2,12 @@
 
 from datetime import timedelta
 
+from sqlalchemy import select
+
+from app.catalog import competitors
 from app.catalog.models import Brand, CompetitorOffer, Packaging, Product
-from app.catalog.settings import set_setting
+from app.catalog.settings import get_setting, set_setting
+from app.core.config import settings
 from app.core.db import utcnow
 from app.crm.stock import source_status
 
@@ -20,6 +24,7 @@ def test_running_source_counters_replace_previous_results_without_claiming_compl
     started = utcnow().isoformat()
     previous = (utcnow() - timedelta(days=3)).isoformat()
     with sessions.begin() as db:
+        set_setting(db, 'competitor_stock', {**get_setting(db, 'competitor_stock'), 'paused_sources': []})
         set_setting(db, 'competitor_results', {'finishedAt': previous, 'sources': {
             'skygen': {'pages': 120, 'offers': 247, 'complete': True},
             'chimmed': {'pages': 12, 'offers': 30, 'complete': True}}})
@@ -41,6 +46,7 @@ def test_running_source_counters_replace_previous_results_without_claiming_compl
 
 def test_exact_packaging_counter_deduplicates_offers_and_rejects_stale_or_mismatched_links(sessions):
     with sessions.begin() as db:
+        set_setting(db, 'competitor_stock', {**get_setting(db, 'competitor_stock'), 'paused_sources': []})
         brand = Brand(id='maker', slug='maker', name='Manufacturer')
         db.add(brand)
         db.flush()
@@ -86,3 +92,43 @@ def test_refresh_progress_does_not_replace_catalogue_coverage_or_claim_full_ware
     assert sources['diam']['refresh']['checked_at'] == previous
     assert sources['diam']['refresh']['scope'] == 'known_stock'
     assert sources['skygen'] is None
+
+
+def test_catalog_only_and_paused_sources_stop_fetching_and_keep_historical_evidence(sessions, monkeypatch):
+    monkeypatch.setattr(settings, 'competitor_stock_enabled', True)
+    monkeypatch.setattr(competitors, 'pause', lambda _: None)
+    stamp = utcnow().isoformat()
+    with sessions.begin() as db:
+        config = {**get_setting(db, 'competitor_stock'), 'paused_sources': []}
+        set_setting(db, 'competitor_stock', config)
+        old_run = competitors.start(db, utcnow())
+        old_run['queue'] = [dict(competitors.FIRST[source]) for source in ('skygen', 'laverna')]
+        set_setting(db, 'competitor_run', old_run)
+        set_setting(db, 'competitor_results', {'finishedAt': stamp, 'sources': {
+            'skygen': {'pages': 0, 'refused': 'captcha'}, 'laverna': {'pages': 12, 'offers': 0}}})
+        # A saved three-week-old config had every registered source selected and no pause setting.
+        del config['paused_sources']
+        set_setting(db, 'competitor_stock', {**config, 'sources': ['skygen', 'laverna']})
+        observation(db, 'historic-row')
+        db.flush()
+        assert db.scalars(competitors.fresh_offers(db)).all() == []
+        statuses = {row['id']: row for row in source_status(db)}
+        assert statuses['skygen']['stock_mode'] == 'paused'
+        assert statuses['laverna']['stock_mode'] == 'catalog_only'
+        assert statuses['chimmed']['stock_mode'] == 'disabled'
+        assert not statuses['skygen']['stock_enabled']
+        assert statuses['skygen']['last_check']['checked_at'] == stamp
+        assert not statuses['skygen']['last_check'].get('running')
+
+    def forbidden(*_args):
+        raise AssertionError('An inactive source must never create a public client.')
+
+    monkeypatch.setattr(competitors, 'PublicClient', forbidden)
+    result = competitors.turn(sessions)
+    assert result and result['sources']['laverna']['checked_at'] == stamp
+    with sessions.begin() as db:
+        assert db.scalar(select(CompetitorOffer).where(CompetitorOffer.id == 'historic-row'))
+        assert get_setting(db, 'competitor_run') is None and not competitors.due(db)
+        set_setting(db, 'competitor_stock', {**get_setting(db, 'competitor_stock'), 'paused_sources': []})
+        assert [task['s'] for task in competitors.start(db, utcnow())['queue']] == ['skygen']
+        assert competitors.source_metadata(db)['skygen']['stock_enabled']

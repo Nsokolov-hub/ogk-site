@@ -17,6 +17,7 @@ Unknown types and requests the site does not know are accepted and ignored, so t
 import hashlib
 import hmac
 import ipaddress
+import json
 import time
 from collections.abc import Callable
 from datetime import datetime
@@ -36,7 +37,7 @@ from app.catalog.settings import set_setting
 from app.core.config import settings
 from app.core.db import DB, as_utc, utcnow
 from app.core.errors import DomainError
-from app.crm import conversions, payments
+from app.crm import conversions, payments, stock_exchange
 from app.crm.models import CrmEvent
 from app.requests.models import SiteRequest
 
@@ -254,6 +255,7 @@ HANDLERS: dict[str, Callable[[Session, dict[str, Any]], dict[str, Any]]] = {
     'site_request.assigned': on_site_request, 'site_request.converted': on_site_request,
     'site_request.rejected': on_site_request, 'request.stage_changed': on_stage, 'request.closed': on_closed,
     'product.upserted': on_product, 'manufacturer.upserted': on_manufacturer,
+    stock_exchange.KIND: stock_exchange.publish,
     'manufacturer.merged': on_manufacturer,
     'request.payment_received': payments.on_received,
     'request.payment_refunded': payments.on_refunded,
@@ -261,13 +263,24 @@ HANDLERS: dict[str, Callable[[Session, dict[str, Any]], dict[str, Any]]] = {
 
 
 def apply(db: Session, event: EventIn) -> dict[str, Any]:
+    stock_hash = None
+    if event.type == stock_exchange.KIND:
+        # The same transaction serializes catalogue approval and its event receipt. Concurrent retries
+        # must recheck the receipt after locking, before either replaying promotion or inserting the event ID.
+        stock_exchange.lock(db)
+        stock_hash = hashlib.sha256(json.dumps(event.data, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
     known = db.get(CrmEvent, event.id)
     if known is not None:
+        if stock_hash or known.type == stock_exchange.KIND:
+            if known.type != event.type or known.answer.get('_stock_payload_hash') != stock_hash:
+                raise DomainError('CRM_EVENT_INVALID', 'Идентификатор события уже используется', 422)
+            return {key: value for key, value in known.answer.items() if key != '_stock_payload_hash'}
         return known.answer
     handler = HANDLERS.get(event.type)
     data = {**event.data, '_event_at': event.occurred_at or utcnow()}
     answer = {'ok': True, **(handler(db, data) if handler else {'ignored': 'UNKNOWN_TYPE'})}
-    db.add(CrmEvent(id=event.id, type=event.type, answer=answer))
+    receipt = {**answer, '_stock_payload_hash': stock_hash} if stock_hash else answer
+    db.add(CrmEvent(id=event.id, type=event.type, answer=receipt))
     db.flush()
     return answer
 

@@ -32,7 +32,8 @@ def test_batch_budget_preserves_all_pages_and_other_sources_progress(sessions, m
         monkeypatch.setitem(competitors.FIRST, source, {'s': source, 'page': 1})
     with sessions.begin() as db:
         set_setting(db, 'competitor_stock', {**get_setting(db, 'competitor_stock'),
-                                            'sources': ['chimmed', 'skygen'], 'max_pages_per_source': 2})
+                                            'sources': ['chimmed', 'skygen'], 'paused_sources': [],
+                                            'max_pages_per_source': 2})
     run = competitors.turn(sessions, seconds=3600)
     assert run and not run.get('finishedAt') and len(run['queue']) == 258
     assert calls[:4] == [('chimmed', 1), ('skygen', 1), ('chimmed', 2), ('skygen', 2)]
@@ -104,7 +105,8 @@ def test_robots_prerequisite_failure_stops_source_once_even_with_a_saved_queue(s
     monkeypatch.setattr(competitors, 'pause', lambda _: None)
     monkeypatch.setattr(competitors, 'http_client', lambda: httpx.Client(transport=httpx.MockTransport(handle)))
     with sessions.begin() as db:
-        set_setting(db, 'competitor_stock', {**get_setting(db, 'competitor_stock'), 'sources': ['skygen']})
+        set_setting(db, 'competitor_stock', {**get_setting(db, 'competitor_stock'),
+                                            'sources': ['skygen'], 'paused_sources': []})
         run = competitors.start(db, competitors.utcnow())
         competitors._enqueue(run, 'skygen', [{'s': 'skygen', 'page': n} for n in range(2, 250)])
         set_setting(db, 'competitor_run', run)

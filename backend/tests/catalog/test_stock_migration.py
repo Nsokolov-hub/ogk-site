@@ -110,3 +110,23 @@ def test_upgrade_without_stored_settings_keeps_all_sources_available_from_defaul
         assert db.scalar(sa.select(sa.func.count()).select_from(CatalogSetting)) == 0
         assert len(get_setting(db, 'competitor_stock')['sources']) == 11
         assert get_setting(db, 'competitor_run') is None
+
+
+def test_identity_migration_preserves_legacy_source_evidence_with_unknown_review_state(engine, sessions):
+    with sessions.begin() as db:
+        db.add(CompetitorOffer(source='chimmed', external_id='legacy', brand_name='Original manufacturer',
+                               catalog_number='A0010', catalog_number_norm='a0010', name='Original title',
+                               url='https://chimmed-new.ru/products/item', pack='5 g', quantity=7))
+    path = Path(__file__).resolve().parents[2] / 'alembic' / 'versions' / '0014_stock_offer_identity.py'
+    spec = importlib.util.spec_from_file_location('stock_migration_0014', path)
+    assert spec is not None and spec.loader is not None
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    with engine.begin() as connection:
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.downgrade()
+            migration.upgrade()
+    with sessions() as db:
+        row = db.scalar(sa.select(CompetitorOffer).where(CompetitorOffer.external_id == 'legacy'))
+        assert row and row.identity_confirmed is None
+        assert (row.brand_name, row.catalog_number, row.pack, row.quantity) == ('Original manufacturer', 'A0010', '5 g', 7)

@@ -177,12 +177,9 @@ def _competitors(args: argparse.Namespace) -> None:
         return
     if not competitors.enabled():
         raise SystemExit('Проверка складов поставщиков выключена: COMPETITOR_STOCK_ENABLED=true в .env или продакшен')
-    with SessionLocal.begin() as db:
-        from app.catalog.settings import get_setting, set_setting
-
-        if args.now and not get_setting(db, 'competitor_run'):
-            results = get_setting(db, 'competitor_results') or {}
-            set_setting(db, 'competitor_results', {**results, 'finishedAt': None})
+    if args.now:
+        with SessionLocal.begin() as db:
+            competitors.request_run(db)
     print(json.dumps(competitors.run_all(SessionLocal), ensure_ascii=False, default=str))
     _refresh_storefront()
 
