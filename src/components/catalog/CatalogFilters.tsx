@@ -62,13 +62,13 @@ export function CatalogFilters({
       }}
       className={cn('flex flex-col', className)}
     >
-      <h2 className="pt-6 text-body font-medium text-text">{t('filtersTitle')}</h2>
+      <h2 className="pt-4 text-body font-semibold text-text">{t('filtersTitle')}</h2>
       {facets.map((f) => (
         <FacetGroup key={f.key} facet={f} selected={draft[f.key] ?? []} onToggle={(v) => toggle(f.key, v)} />
       ))}
       {query.sort !== 'popular' ? <input type="hidden" name="sort" value={query.sort} /> : null}
 
-      <div className="sticky bottom-0 z-10 -mx-5 mt-2 flex gap-2 bg-surface-raised px-5 py-4">
+      <div className="sticky bottom-0 z-10 -mx-4 mt-2 flex gap-2 border-t border-border bg-surface px-4 py-4">
         <Button type="submit" size="s" className="flex-1">
           {t('apply')}
           {countSelected(draft) ? ` (${countSelected(draft)})` : ''}
@@ -132,7 +132,7 @@ function FacetGroup({ facet, selected, onToggle }: { facet: Facet; selected: str
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('searchValues')}
               autoComplete="off"
-              className="h-9 w-full rounded-sm border border-border bg-surface-strong pl-9 pr-3 text-small text-text outline-offset-0 placeholder:text-text-placeholder focus-visible:border-border-strong"
+              className="h-11 w-full rounded-field border border-border bg-base pl-9 pr-3 text-base lg:text-small text-text outline-offset-0 placeholder:text-text-placeholder focus-visible:border-border-strong"
             />
           </div>
         ) : null}
@@ -145,11 +145,11 @@ function FacetGroup({ facet, selected, onToggle }: { facet: Facet; selected: str
               <li key={v.value}>
                 <label
                   className={cn(
-                    'flex cursor-pointer items-center gap-3 rounded-sm py-1.5 text-small transition-colors',
+                    'flex cursor-pointer items-center gap-3 rounded-sm py-2 text-small transition-colors',
                     disabled ? 'cursor-not-allowed opacity-40' : 'hover:text-accent',
                   )}
                 >
-                  <span className="relative inline-grid size-[18px] shrink-0 place-items-center">
+                  <span className="relative inline-grid size-5 shrink-0 place-items-center">
                     <input
                       type="checkbox"
                       name={facet.key}
@@ -157,7 +157,7 @@ function FacetGroup({ facet, selected, onToggle }: { facet: Facet; selected: str
                       checked={checked}
                       disabled={disabled}
                       onChange={() => onToggle(v.value)}
-                      className="peer size-[18px] cursor-pointer appearance-none rounded-[5px] border border-text-secondary transition-colors checked:border-accent checked:bg-accent disabled:cursor-not-allowed"
+                      className="peer size-5 cursor-pointer appearance-none rounded-[5px] border border-text-secondary transition-colors checked:border-accent checked:bg-accent disabled:cursor-not-allowed"
                     />
                     <Check aria-hidden size={13} strokeWidth={3} className="pointer-events-none absolute text-base opacity-0 peer-checked:opacity-100" />
                   </span>

@@ -71,7 +71,7 @@ export function SubstancePicker({
   };
 
   return (
-    <div className="flex flex-col gap-14">
+    <div className="flex flex-col gap-10">
       {groups.map((g) => {
         const allOn = g.items.every((p) => selected.has(p.id));
         const groupId = `${uid}-${g.role}`;
@@ -98,8 +98,8 @@ export function SubstancePicker({
                   <li
                     key={p.id}
                     className={cn(
-                      'grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-2 rounded-field px-4 py-3 transition-colors md:grid-cols-[auto_minmax(0,1fr)_10rem_9rem_minmax(0,11rem)] md:items-center md:px-5',
-                      checked ? 'bg-accent/10' : 'bg-surface',
+                      'grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-2 rounded-field border px-4 py-3 transition-colors md:grid-cols-[auto_minmax(0,1fr)_10rem_9rem_minmax(0,11rem)] md:items-center md:px-5',
+                      checked ? 'border-accent/60 bg-accent/10' : 'border-border bg-surface',
                     )}
                   >
                     <span className="relative mt-0.5 inline-grid size-5 place-items-center md:mt-0">
@@ -123,7 +123,7 @@ export function SubstancePicker({
                       <span className="text-text-secondary md:sr-only">{t('brand')} </span>
                       {p.brand.name}
                     </p>
-                    <p className="col-start-2 text-small tabular-nums text-text md:col-start-auto">
+                    <p className="col-start-2 chem-wrap min-w-0 text-small font-mono tabular-nums text-text md:col-start-auto">
                       <span className="text-text-secondary">{tp('catalogNumber')} </span>
                       {p.catalogNumber}
                     </p>
@@ -140,16 +140,16 @@ export function SubstancePicker({
       })}
 
       {/* Панель действия: появляется, когда что-то выбрано */}
-      <div aria-live="polite" className="sticky bottom-4 z-20 empty:hidden">
+      <div aria-live="polite" className="sticky bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 empty:hidden lg:bottom-4">
         {selected.size > 0 ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-pill glass-overlay p-2 pl-6 shadow-[0_12px_40px_rgb(0_0_0/0.45)]" /* taste-skill-ignore: панель плавает над списком */>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-field border border-border bg-surface p-3 shadow-lg" /* taste-skill-ignore: панель плавает над списком */>
             <p className="text-body text-text">{t('selected', { count: selected.size })}</p>
             <Button size="m" onClick={addSelected} iconStart={<ShoppingCart aria-hidden size={18} strokeWidth={1.5} />}>
               {t('addSelected')}
             </Button>
           </div>
         ) : added ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-pill glass-overlay p-2 pl-6 shadow-[0_12px_40px_rgb(0_0_0/0.45)]" /* taste-skill-ignore: панель плавает над списком */>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-field border border-border bg-surface p-3 shadow-lg" /* taste-skill-ignore: панель плавает над списком */>
             <p className="text-body text-text">{t('added', { count: added })}</p>
             <Button href="/rfq/" onClick={openCartDrawer} aria-haspopup="dialog" variant="menu" size="m">
               {t('toCart')}

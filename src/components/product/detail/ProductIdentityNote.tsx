@@ -13,7 +13,7 @@ export function ProductIdentityNote({ identity, slug, locale }: {
   return (
     <aside
       aria-label={ru ? 'Производитель и каталожные номера' : 'Manufacturer and catalog identifiers'}
-      className="mt-6 max-w-[1100px] rounded-field bg-surface px-4 py-3 text-small text-text-secondary md:px-5"
+      className="mt-6 max-w-[1100px] rounded-field border border-border bg-surface px-4 py-3 text-small text-text-secondary md:px-5"
     >
       <p>
         {ru ? 'Производитель' : 'Manufacturer'}: <strong className="font-medium text-text">{identity.manufacturer}</strong>

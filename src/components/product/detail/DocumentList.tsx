@@ -29,14 +29,14 @@ export function DocumentList({
   if (!rows.length) return <p className="text-body text-text-secondary">{t('empty')}</p>;
 
   const action =
-    'inline-flex h-10 shrink-0 items-center gap-2 rounded-pill bg-surface-strong px-4 text-small font-medium text-accent transition-colors hover:text-accent-hover';
+    'inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-pill border border-border px-3 text-center text-small font-medium text-accent transition-colors hover:border-accent hover:text-accent-hover';
 
   return (
     <ul className="flex flex-col gap-2">
       {rows.map((d, i) => {
         const isBatch = withBatchCoa && i === rows.length - 1;
         return (
-          <li key={`${d.type}-${d.title}`} className="flex items-center gap-3 rounded-field bg-surface px-4 py-3">
+          <li key={`${d.type}-${d.title}`} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-field border border-border bg-base p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
             <FileText aria-hidden size={22} strokeWidth={1.5} className="shrink-0 text-accent" />
             <span className="min-w-0 flex-1 text-small text-text md:text-body">
               {d.title}
@@ -49,7 +49,7 @@ export function DocumentList({
                 href={d.href}
                 download
                 onClick={() => track('download_document', { type: d.type, sku })}
-                className={action}
+                className={`${action} col-span-2 sm:col-span-1`}
               >
                 <Download aria-hidden size={16} strokeWidth={1.5} />
                 {t('download')}
@@ -57,7 +57,7 @@ export function DocumentList({
             ) : (
               <button
                 type="button"
-                className={action}
+                className={`${action} col-span-2 sm:col-span-1`}
                 onClick={() => prefillRequest(t('requestText', { doc: d.title, product: productLabel }))}
               >
                 {isBatch ? t('requestCoa') : t('request')}

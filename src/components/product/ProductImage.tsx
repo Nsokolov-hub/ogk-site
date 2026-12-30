@@ -36,7 +36,7 @@ export function ProductImage({
   const img = catalogTile && kind !== 'box' ? undefined : product.image;
 
   return (
-    <div className={cn('relative isolate aspect-square overflow-hidden rounded-2xl bg-well', className)}>
+    <div className={cn('relative isolate aspect-square overflow-hidden rounded-field bg-well', className)}>
       {img && !failed ? (
         <>
           <span
@@ -51,11 +51,11 @@ export function ProductImage({
             priority={priority}
             unoptimized={img.src.endsWith('.svg')}
             onError={() => setFailed(true)}
-            className={cn('object-contain', img.kind === 'structure' ? 'p-[16%] pt-[calc(16%+14px)]' : 'p-3 pt-[26px]')}
+            className={cn('object-contain', catalogTile ? 'p-1' : img.kind === 'structure' ? 'p-[12%]' : 'p-3')}
           />
         </>
       ) : (
-        <div className="absolute inset-0 flex items-center justify-center pt-[14px]">
+        <div className={cn('absolute inset-0 flex items-center justify-center', !catalogTile && 'pt-[14px]')}>
           <VialPlaceholder
             name={product.name}
             cas={product.cas}

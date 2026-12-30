@@ -35,7 +35,7 @@ export function ActiveFilters({ facets, basePath, query }: { facets: Facet[]; ba
             href={c.href}
             scroll={false}
             aria-label={t('removeFilter', { label: c.label })}
-            className="inline-flex h-8 items-center gap-1.5 rounded-pill bg-surface-strong pl-3 pr-2 text-small text-text transition-colors hover:text-accent"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-pill border border-accent/35 bg-accent/10 pl-3 pr-2 text-small text-text transition-colors hover:text-accent"
           >
             {c.label}
             <X aria-hidden size={14} strokeWidth={2} />

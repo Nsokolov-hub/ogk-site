@@ -7,6 +7,7 @@ import { fillTemplate, getSite } from '@/lib/content';
 import type { Locale } from '@/i18n/routing';
 import type { BreadcrumbItem } from '@/types/content';
 import { ProductTable } from '@/components/catalog/ProductTable';
+import { facetValueLabel } from '@/components/catalog/facet-label';
 import { FaqSection } from '@/components/content/FaqSection';
 import { Formula } from '@/components/content/Formula';
 import { RequestBlock } from '@/components/content/RequestBlock';
@@ -141,7 +142,7 @@ export default async function ProductPage({ params }: Props) {
   ];
   if (p.faq?.length) ld.push(faqLd(p.faq));
 
-  // Ключевые идентификаторы рядом с изображением (ТЗ 5.4); пустые не выводим
+  // Ключевые идентификаторы в панели заказа (ТЗ 5.4); пустые не выводим
   const ids: { label: string; value: ReactNode; copy?: string }[] = [
     { label: numberLabel, value: p.catalogNumber, copy: p.catalogNumber },
     ...(strainCode ? [{ label: t('ids.strainCode'), value: strainCode, copy: strainCode }] : []),
@@ -149,7 +150,7 @@ export default async function ProductPage({ params }: Props) {
     ...(p.formula ? [{ label: t('ids.formula'), value: <Formula value={p.formula} /> }] : []),
     ...(p.molecularWeight ? [{ label: t('ids.mw'), value: t('ids.mwValue', { value: p.molecularWeight }) }] : []),
     ...(p.purity ? [{ label: t('ids.purity'), value: p.purity }] : []),
-    ...(p.storage ? [{ label: t('ids.storage'), value: tc(`values.storage.${p.storage}`) }] : []),
+    ...(p.storage ? [{ label: t('ids.storage'), value: facetValueLabel(tc, 'storage', { value: p.storage, label: p.storage }) }] : []),
   ];
 
   // Технические данные: все заполненные поля типа карточки (ТЗ 5.2)
@@ -178,7 +179,7 @@ export default async function ProductPage({ params }: Props) {
         ]
       : []),
     ...(p.attributes?.purpose?.length
-      ? [{ label: t('ids.purpose'), value: p.attributes.purpose.map((v) => tc(`values.purpose.${v}`)).join(', ') }]
+      ? [{ label: t('ids.purpose'), value: p.attributes.purpose.map((v) => facetValueLabel(tc, 'purpose', { value: v, label: v })).join(', ') }]
       : []),
     // Параметры колонки ВЭЖХ из значений фильтров — у импортированных карточек, где своих характеристик нет:
     // по ним закупщик сверяет позицию с методикой (у описанных карточек они уже в p.specs)
@@ -188,56 +189,55 @@ export default async function ProductPage({ params }: Props) {
     ...(p.specs ?? []),
     ...(p.packagings.length ? [{ label: t('ids.packagings'), value: p.packagings.map((x) => x.label).join(', ') }] : []),
     ...(p.customPackaging ? [{ label: t('ids.customPackaging'), value: t('ids.customPackagingValue') }] : []),
-    ...(p.storage ? [{ label: t('ids.storage'), value: tc(`values.storage.${p.storage}`) }] : []),
+    ...(p.storage ? [{ label: t('ids.storage'), value: facetValueLabel(tc, 'storage', { value: p.storage, label: p.storage }) }] : []),
     ...(p.shipping ? [{ label: t('ids.shipping'), value: t(`shipping.${p.shipping}`) }] : []),
     ...(p.dangerousGoods ? [{ label: t('ids.dangerous'), value: t('ids.yes') }] : []),
   ];
 
   const description = (
-    <div className="flex max-w-[72ch] flex-col gap-4 text-body text-text md:text-lg">
-      {p.description.map((para) => (
-        <p key={para.slice(0, 32)}>{para}</p>
-      ))}
+    <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,150px)_minmax(0,1fr)] lg:grid-cols-[minmax(0,180px)_minmax(0,1fr)] lg:gap-5">
+      <ProductImage product={preview} sizes="180px" priority note className="mx-auto w-full max-w-[180px]" />
+      <div className="flex min-w-0 max-w-[72ch] flex-col gap-4 text-body leading-relaxed text-text-secondary">
+        {p.description.map((para) => (
+          <p key={para.slice(0, 32)}>{para}</p>
+        ))}
+      </div>
     </div>
   );
   const specsTable = (
-    <dl className="max-w-[880px] overflow-hidden rounded-field">
+    <dl className="overflow-hidden rounded-field border border-border">
       {specs.map((row, i) => (
         <div
           key={`${row.label}-${i}`}
-          className={cn('grid gap-1 px-4 py-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6 md:px-5', i % 2 === 0 ? 'bg-surface' : 'bg-transparent')}
+          className={cn('grid gap-1 border-b border-border px-4 py-3 last:border-0 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-4', i % 2 === 0 ? 'bg-surface' : 'bg-base')}
         >
           <dt className="text-small text-text-secondary sm:text-body">{row.label}</dt>
-          <dd className="text-body tabular-nums text-text">{row.value}</dd>
+          <dd className="chem-wrap min-w-0 text-body tabular-nums text-text">{row.value}</dd>
         </div>
       ))}
     </dl>
   );
 
-  const h2 = 'text-h3 font-medium text-text';
+  const h2 = 'text-h3 font-semibold text-text';
   const isChemical = p.cardType === 'standard';
 
   return (
     <>
       <JsonLd data={ld} />
       <TrackView event="product_view" params={{ sku: p.catalogNumber, brand: p.brand.name, category: p.categorySlug }} demandSlug={p.slug} />
-      <Container className="pt-24 lg:pt-[150px]">
+      <Container className="pt-24 lg:pt-28">
         <Breadcrumbs items={breadcrumbs} className="[&_li:last-child]:min-w-0 [&_li:last-child>span]:line-clamp-1" />
 
-        {/* H1 = название товара; под ним — что это и чьё (бренд — ссылка на страницу бренда) */}
-        <div className="mt-6 max-w-[1100px]">
-          <h1 className="chem-wrap text-title font-medium text-text">{p.name}</h1>
-          <p className="mt-3 text-lead text-text-secondary">
-            {!p.brand.page ? (
-              p.brand.name
-            ) : (
-              <Link href={`/brands/${p.brand.slug}/`} className="text-text underline-offset-4 transition-colors hover:text-accent hover:underline">
-                {p.brand.name}
-              </Link>
-            )}
-            {' · '}
-            {p.nameRu ?? data.casPage?.nameRu ?? kindLabel}
-          </p>
+        {/* Название, подтверждённый производитель и тип позиции — первый экран карточки. */}
+        <div className="mt-4 max-w-[960px]">
+          <div className="mb-2 flex flex-wrap items-center gap-3">
+            {p.brand.page ? (
+              <Link href={`/brands/${p.brand.slug}/`} className="text-small font-medium text-accent transition-colors hover:text-accent-hover">{p.brand.name}</Link>
+            ) : <span className="text-small font-medium text-accent">{p.brand.name}</span>}
+            <AvailabilityBadge availability={p.availability} place="label" />
+          </div>
+          <h1 className="chem-wrap text-title font-semibold text-text">{p.name}</h1>
+          <p className="mt-3 text-lead text-text-secondary">{p.nameRu ?? data.casPage?.nameRu ?? kindLabel}</p>
         </div>
 
         <ProductIdentityNote identity={p.identity} slug={p.slug} locale={locale} />
@@ -251,60 +251,44 @@ export default async function ProductPage({ params }: Props) {
           </p>
         ) : null}
 
-        <div className="mt-8 grid gap-8 lg:mt-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12 2xl:gap-16">
-          <div className="min-w-0">
-            {/* Нарисованная заглушка на телефоне меньше фото: она ничего не сообщает, а номер, CAS и кнопки ниже */}
-            <div className={cn('relative mx-auto w-full lg:max-w-none', p.image ? 'max-w-[440px]' : 'max-w-[240px] sm:max-w-[440px]')}>
-              <ProductImage product={preview} sizes="(min-width: 1024px) 40vw, 90vw" priority note className="w-full rounded-block" />
-              <AvailabilityBadge availability={p.availability} place="page" />
-            </div>
+        <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:gap-6">
+          <div className="min-w-0 space-y-5">
+            <section aria-label={t('tabs.label')} className="min-w-0">
+              <ProductTabs
+                label={t('tabs.label')}
+                tabs={[
+                  { id: 'description', label: t('tabs.description'), content: description },
+                  { id: 'specs', label: t('tabs.specs'), content: specsTable },
+                  {
+                    id: 'documents', label: t('docs.title'), content: <DocumentList documents={p.documents} productLabel={productLabel} sku={p.catalogNumber} withBatchCoa={isChemical} />,
+                  },
+                ]}
+              />
+            </section>
           </div>
 
-          <div className="flex min-w-0 flex-col gap-6">
-            <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+          {/* Правый рабочий блок: идентификаторы, фасовка, количество и коммерческие действия. */}
+          <aside className="min-w-0 rounded-card border border-border bg-surface p-4 md:p-5">
+            <dl className="grid gap-1 text-small">
               {ids.map((row) => (
-                <div key={row.label} className="min-w-0">
-                  <dt className="text-small text-text-secondary">{row.label}</dt>
-                  <dd className="mt-1 flex items-center gap-1 text-h4 font-medium tabular-nums text-text">
-                    <span id={row.copy ? `copy-${row.copy}` : undefined} className="chem-wrap">
-                      {row.value}
-                    </span>
+                <div key={row.label} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] items-center gap-2 border-b border-border pb-1 last:border-0">
+                  <dt className="text-text-secondary">{row.label}</dt>
+                  <dd className="flex min-w-0 items-center justify-end gap-1 text-right text-text">
+                    <span id={row.copy ? `copy-${row.copy}` : undefined} className={cn('chem-wrap min-w-0', row.copy && 'font-mono tabular-nums')}>{row.value}</span>
                     {row.copy ? <CopyButton value={row.copy} label={row.label} /> : null}
                   </dd>
                 </div>
               ))}
             </dl>
-
-            {p.customPackaging ? <p className="text-body text-accent">{t('anyPackaging')}</p> : null}
-
-            <div id="product-order">
-              <ProductOrderPanel product={preview} phone={settings.phone} />
+            {p.customPackaging ? <p className="mt-3 text-small text-accent">{t('anyPackaging')}</p> : null}
+            <div id="product-order" className="mt-4 scroll-mt-24">
+              <ProductOrderPanel product={preview} phone={settings.phone} className="rounded-none bg-transparent p-0 md:p-0" />
             </div>
-          </div>
+            {p.brand.page ? <Link href={`/brands/${p.brand.slug}/`} className="mt-5 inline-flex items-center gap-1.5 text-small font-medium text-accent hover:text-accent-hover">{p.brand.name}<ArrowRight aria-hidden size={16} strokeWidth={1.5} /></Link> : null}
+          </aside>
         </div>
 
-        {/* Описание и технические данные + документы */}
-        <div className="mt-20 grid gap-12 lg:mt-28 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)] lg:gap-12">
-          <section aria-label={t('tabs.label')} className="min-w-0">
-            <ProductTabs
-              label={t('tabs.label')}
-              tabs={[
-                { id: 'description', label: t('tabs.description'), content: description },
-                { id: 'specs', label: t('tabs.specs'), content: specsTable },
-              ]}
-            />
-          </section>
-          <section aria-labelledby="product-docs" className="min-w-0">
-            <h2 id="product-docs" className="text-h4 font-medium text-text">
-              {t('docs.title')}
-            </h2>
-            <div className="mt-5">
-              <DocumentList documents={p.documents} productLabel={productLabel} sku={p.catalogNumber} withBatchCoa={isChemical} />
-            </div>
-          </section>
-        </div>
-
-        <div className="mt-20 flex flex-col gap-20 lg:mt-28 lg:gap-28">
+        <div className="mt-12 flex flex-col gap-14 lg:gap-20">
           {substance && data.sameSubstance.length ? (
             <section aria-labelledby="product-substance">
               <div className="flex flex-wrap items-end justify-between gap-4">
@@ -341,7 +325,7 @@ export default async function ProductPage({ params }: Props) {
                   </Link>
                 ) : null}
               </div>
-              <ul className="mt-6 grid gap-3 sm:grid-cols-2 md:gap-6 xl:grid-cols-4">
+              <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {data.analogues.map((a) => (
                   <li key={a.id}>
                     <ProductCard product={a} size="sm" place="card" />
@@ -356,7 +340,7 @@ export default async function ProductPage({ params }: Props) {
               <h2 id="product-accessories" className={h2}>
                 {t('sections.accessories')}
               </h2>
-              <ul className="mt-6 grid gap-3 sm:grid-cols-2 md:gap-6 xl:grid-cols-4">
+              <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {data.accessories.map((a) => (
                   <li key={a.id}>
                     <ProductCard product={a} size="sm" place="card" />

@@ -186,8 +186,8 @@ function OneClickForm({
       void handleSubmit(onSubmit, () => track('form_error', { form_type: 'one_click', reason: 'validation' }))(event);
     }} onFocusCapture={onFocusCapture} className="relative flex flex-col gap-6" aria-busy={isSubmitting}>
       {/* Товар */}
-      <div className="rounded-field bg-surface p-4">
-        <p className="chem-wrap text-body font-medium text-text">{product.name}</p>
+      <div className="min-w-0 rounded-field border border-border bg-surface p-4">
+        <p className="chem-wrap text-body font-semibold text-text">{product.name}</p>
         <p className="mt-1 text-small text-text-secondary">
           {product.brand.name} · {numberLabel} <span className="tabular-nums text-text">{product.catalogNumber}</span>
           {product.cas ? (
@@ -254,9 +254,9 @@ function OneClickForm({
       />
 
       {/* Контакты */}
-      <fieldset className="flex flex-col gap-4">
-        <legend className="mb-3 text-body font-medium text-text">{t('contacts')}</legend>
-        <p className="mb-3 text-small text-text-secondary">{tf('quickContactHint')}</p>
+      <fieldset className="flex min-w-0 flex-col gap-3 rounded-field border border-border bg-base p-4">
+        <legend className="px-2 text-body font-semibold text-text">{t('contacts')}</legend>
+        <p className="text-small text-text-secondary">{tf('quickContactHint')}</p>
         <div className="grid gap-4 md:grid-cols-2">
           <Input label={tf('name')} autoComplete="name" error={err(errors.name?.message)} {...register('name')} />
           <Input label={tf('companyShort')} autoComplete="organization" error={err(errors.company?.message)} {...register('company')} />
@@ -295,7 +295,7 @@ function OneClickForm({
       {failed ? <FormStatus kind="error" title={tf('errorTitle')}>{tf(failed)}</FormStatus> : null}
 
       <div className="flex flex-col gap-3">
-        <Button type="submit" size="l" aria-disabled={isSubmitting || undefined}>
+        <Button type="submit" size="l" disabled={isSubmitting} aria-disabled={isSubmitting || undefined}>
           {isSubmitting ? tf('sending') : t('submit')}
         </Button>
         <p className="text-small text-text-secondary">{t('note')}</p>

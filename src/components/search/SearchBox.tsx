@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { Search } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Formula } from '@/components/content/Formula';
-import { SearchIcon } from '@/components/ui/DesignIcons';
 import { useFieldIds } from '@/components/ui/Field';
 import { Link } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
@@ -206,16 +205,16 @@ export function SearchBox({
                   onClick={() => setOpen(false)}
                   className="block px-5 py-2.5 outline-offset-[-2px] transition-colors hover:bg-surface-strong focus-visible:bg-surface-strong"
                 >
-                  <span className="chem-wrap line-clamp-1 text-body text-text">
+                  <span className="chem-wrap line-clamp-2 text-body text-text">
                     <Highlight text={it.name} query={it.match === 'name' ? hl : ''} />
                   </span>
                   <span className="mt-0.5 flex flex-wrap gap-x-4 text-small text-text-secondary">
                     <span>{it.brand}</span>
-                    <span className="tabular-nums">
+                    <span className="font-mono tabular-nums">
                       {t('catalogNumber')} <Highlight text={it.catalogNumber} query={it.match === 'catalogNumber' ? hl : ''} />
                     </span>
                     {it.cas ? (
-                      <span className="tabular-nums">
+                      <span className="font-mono tabular-nums">
                         CAS <Highlight text={it.cas} query={it.match === 'cas' ? hl : ''} />
                       </span>
                     ) : null}
@@ -310,16 +309,12 @@ export function SearchBox({
       <label htmlFor={fieldId} className="sr-only">
         {t('label')}
       </label>
-      {header ? (
-        <SearchIcon size={24} className="pointer-events-none absolute left-[14px] top-1/2 -translate-y-1/2 text-accent/40" />
-      ) : (
-        <Search
-          aria-hidden
-          size={lg ? 22 : 18}
-          strokeWidth={1.5}
-          className={cn('pointer-events-none absolute top-1/2 -translate-y-1/2 text-text-secondary', lg ? 'left-5' : 'left-4')}
-        />
-      )}
+      <Search
+        aria-hidden
+        size={lg ? 20 : 18}
+        strokeWidth={1.6}
+        className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-text-secondary"
+      />
       <input
         ref={inputRef}
         id={fieldId}
@@ -339,12 +334,12 @@ export function SearchBox({
         spellCheck={false}
         placeholder={header ? t('headerPlaceholder') : t('placeholder')}
         className={cn(
-          'ym-disable-keys w-full rounded-pill border bg-base text-text outline-offset-0 transition-colors placeholder:text-text-placeholder hover:border-text-secondary focus-visible:border-accent',
+          'ym-disable-keys w-full min-w-0 rounded-pill border bg-base text-text transition-colors placeholder:text-text-placeholder hover:border-text-secondary focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent',
           header
-            ? 'h-10 truncate border-accent/40 bg-transparent pl-[45px] pr-3 [&:placeholder-shown::-webkit-search-cancel-button]:hidden text-body placeholder:text-accent/40 hover:border-accent/70'
+            ? 'h-11 truncate border-border pl-11 pr-3 text-body'
             : lg
-              ? 'h-16 border-border pl-14 pr-[7.5rem] text-lead'
-              : 'h-11 border-border bg-base/50 pl-11 pr-[5.5rem] text-body',
+              ? 'h-14 border-border pl-11 pr-24 text-base md:text-lead'
+              : 'h-12 border-border pl-11 pr-[5.5rem] text-base',
           inputClassName,
         )}
       />
@@ -352,7 +347,7 @@ export function SearchBox({
         type="submit"
         className={cn(
           'absolute rounded-pill bg-accent font-medium text-text-on-accent transition-colors hover:bg-accent-hover',
-          header ? 'sr-only' : lg ? 'right-2 top-2 h-12 px-6 text-body' : 'right-1 top-1 h-9 px-4 text-small',
+          header ? 'sr-only' : lg ? 'right-1.5 top-1.5 h-11 px-4 text-body' : 'right-1 top-1 h-10 px-4 text-small',
         )}
       >
         {t('submit')}
@@ -365,8 +360,12 @@ export function SearchBox({
       <div
         id={listId}
         onKeyDown={onListKey}
+        onMouseDown={(event) => {
+          // WebKit can blur the field before the suggestion link receives its click.
+          if (event.target instanceof Element && event.target.closest('a')) event.preventDefault();
+        }}
         hidden={!showPanel}
-        className="glass-overlay absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-field" // taste-skill-ignore: выпадающие подсказки поверх страницы
+        className="absolute inset-x-0 top-full z-50 mt-2 max-h-[min(60svh,32rem)] overflow-y-auto overscroll-contain rounded-card border border-border bg-surface shadow-xl" // taste-skill-ignore: выпадающие подсказки поверх страницы
       >
         {panel}
       </div>

@@ -13,17 +13,20 @@ export function ProductTabs({ label, tabs }: { label: string; tabs: { id: string
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const onKeyDown = (e: KeyboardEvent, i: number) => {
-    const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-    if (!dir) return;
+    let next: number;
+    if (e.key === 'ArrowRight') next = (i + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = tabs.length - 1;
+    else return;
     e.preventDefault();
-    const next = (i + dir + tabs.length) % tabs.length;
     setActive(tabs[next].id);
     refs.current[next]?.focus();
   };
 
   return (
     <div>
-      <div role="tablist" aria-label={label} className="inline-flex gap-1 rounded-pill bg-surface p-1">
+      <div role="tablist" aria-label={label} className="flex flex-wrap gap-2">
         {tabs.map((tab, i) => {
           const selected = tab.id === active;
           return (
@@ -41,8 +44,8 @@ export function ProductTabs({ label, tabs }: { label: string; tabs: { id: string
               onClick={() => setActive(tab.id)}
               onKeyDown={(e) => onKeyDown(e, i)}
               className={cn(
-                'inline-flex h-11 items-center rounded-pill px-5 text-body font-medium transition-colors',
-                selected ? 'bg-accent text-text-on-accent' : 'text-text hover:text-accent',
+                'inline-flex min-h-11 items-center rounded-pill border px-4 text-small font-medium transition-colors',
+                selected ? 'border-accent bg-accent text-text-on-accent' : 'border-border text-text-secondary hover:border-accent hover:text-accent',
               )}
             >
               {tab.label}
@@ -58,7 +61,7 @@ export function ProductTabs({ label, tabs }: { label: string; tabs: { id: string
           aria-labelledby={`${uid}-tab-${tab.id}`}
           hidden={tab.id !== active}
           tabIndex={0}
-          className="mt-8 outline-offset-4"
+          className="mt-4 rounded-card border border-border bg-surface p-4 outline-offset-4 md:p-5"
         >
           {tab.content}
         </div>

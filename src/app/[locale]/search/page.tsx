@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { Locale } from '@/i18n/routing';
 import type { BreadcrumbItem } from '@/types/content';
 import { PageHeader } from '@/components/content/PageHeader';
 import { RequestBlock } from '@/components/content/RequestBlock';
-import { ProductCard } from '@/components/product/ProductCard';
+import { SearchProductListing } from '@/components/catalog/ListingView';
 import { SearchBox } from '@/components/search/SearchBox';
 import { TrackView } from '@/components/seo/TrackView';
 import { Button } from '@/components/ui/Button';
@@ -73,7 +73,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
 
   const breadcrumbs: BreadcrumbItem[] = [{ label: tc('home'), href: '/' }, { label: t('breadcrumb') }];
   const noResults = q.length >= 2 && result.total === 0 && !brand && !category;
-  const chip = 'inline-flex h-10 items-center gap-2 rounded-pill px-4 text-small transition-colors md:text-body';
+  const chip = 'inline-flex min-h-11 items-center gap-2 rounded-pill border border-border px-4 text-small transition-colors';
 
   return (
     <Container>
@@ -83,15 +83,15 @@ export default async function SearchPage({ params, searchParams }: Props) {
       <PageHeader
         breadcrumbs={breadcrumbs}
         title={q ? t('h1Query', { q }) : t('h1')}
-        lead={q ? (noResults ? (result.casPages?.length ? t('emptyLeadCas') : t('emptyLead')) : t('found', { count: result.total })) : t('lead')}
+        lead={noResults ? (result.casPages?.length ? t('emptyLeadCas') : t('emptyLead')) : t('lead')}
       />
-      <SearchBox key={q} size="lg" place="search_page" defaultValue={q} requestHref="#search-request" className="mt-8 max-w-[880px]" />
+      <SearchBox key={q} size="lg" place="search_page" defaultValue={q} requestHref="#search-request" className="mt-6 max-w-[740px]" />
       {result.corrected ? (
-        <p className="mt-4 text-body text-text-secondary">{t('corrected', { q: result.corrected })}</p>
+        <p className="mt-3 text-small text-text-secondary">{t('corrected', { q: result.corrected })}</p>
       ) : null}
-      {result.casTypo ? <p className="mt-4 text-body text-text-secondary">{t('casTypo')}</p> : null}
+      {result.casTypo ? <p className="mt-3 text-small text-text-secondary">{t('casTypo')}</p> : null}
       {result.casPages?.length ? (
-        <div className="mt-8">
+        <div className="mt-5">
           <h2 className="text-small text-text-secondary">{t('casPages')}</h2>
           <ul className="mt-2 flex flex-wrap gap-2">
             {result.casPages.map((c) => (
@@ -108,7 +108,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
       ) : null}
 
       {substanceHits.length || brandHits.length ? (
-        <div className="mt-8 flex flex-wrap gap-x-10 gap-y-4">
+        <div className="mt-5 flex flex-wrap gap-x-8 gap-y-4">
           {substanceHits.length ? (
             <div>
               <h2 className="text-small text-text-secondary">{t('substances')}</h2>
@@ -142,44 +142,33 @@ export default async function SearchPage({ params, searchParams }: Props) {
       ) : null}
 
       {result.total > 0 || brand || category ? (
-        <div className="mt-10 grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[290px_minmax(0,1fr)] 2xl:gap-10">
-          {/* Фильтры со счётчиками — обычные ссылки, страница целиком в noindex */}
-          <aside aria-label={t('filters')} className="flex flex-col gap-8">
+        <section className="mt-7 min-w-0">
+          {/* Фасеты поиска остаются серверными ссылками. Select-панели компактны и доступны с клавиатуры. */}
+          <SearchProductListing items={items} total={result.total} empty={t('noFiltered')} controls={result.facets.category.length || result.facets.brand.length || brand || category ? <aside aria-label={t('filters')} className="flex w-full flex-wrap items-start gap-2 sm:w-auto">
             {[
               { key: 'category' as const, title: t('facetCategory'), values: result.facets.category },
               { key: 'brand' as const, title: t('facetBrand'), values: result.facets.brand },
-            ].map((f) =>
-              f.values.length ? (
-                <section key={f.key} aria-labelledby={`facet-${f.key}`}>
-                  <h2 id={`facet-${f.key}`} className="text-body font-medium text-text">
-                    {f.title}
-                  </h2>
-                  <ul className="mt-3 flex flex-wrap gap-2 lg:flex-col lg:gap-1">
-                    {f.values.slice(0, 12).map((v) => (
-                      <li key={v.value}>
-                        <Link
-                          href={href({ [f.key]: v.selected ? null : v.value, page: 1 })}
-                          aria-current={v.selected ? 'true' : undefined}
-                          className={cn(
-                            chip,
-                            'w-full justify-between lg:h-auto lg:rounded-sm lg:px-3 lg:py-2',
-                            v.selected ? 'bg-accent text-text-on-accent' : 'bg-surface-strong text-text hover:text-accent lg:bg-transparent',
-                          )}
-                        >
-                          <span className="min-w-0 truncate">{v.label}</span>
-                          <span className={cn('tabular-nums', v.selected ? 'text-text-on-accent' : 'text-text-secondary')}>{v.count}</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ) : null,
-            )}
-          </aside>
-
-          <div className="min-w-0">
+            ].map((f) => f.values.length ? (
+              <details key={f.key} className="group relative w-full min-w-0 max-w-full sm:w-auto">
+                <summary className="flex min-h-11 max-w-full cursor-pointer list-none items-center gap-2 rounded-pill border border-border bg-base px-4 text-small text-text [&::-webkit-details-marker]:hidden">
+                  <span className="shrink-0 text-text-secondary">{f.title}</span>
+                  {f.values.find((v) => v.selected) ? <span className="max-w-[13ch] truncate text-accent">{f.values.find((v) => v.selected)?.label}</span> : null}
+                  <ChevronDown aria-hidden size={16} strokeWidth={1.5} className="ml-auto shrink-0 text-text-secondary transition-transform group-open:rotate-180" />
+                </summary>
+                <ul className="mt-2 max-h-80 w-full overflow-y-auto rounded-field border border-border bg-base p-1 shadow-xl sm:absolute sm:z-20 sm:w-68 sm:min-w-52">
+                  {f.values.slice(0, 12).map((v) => (
+                    <li key={v.value}>
+                      <Link href={href({ [f.key]: v.selected ? null : v.value, page: 1 })} aria-current={v.selected ? 'true' : undefined} className={cn('flex min-h-11 items-center justify-between gap-2 rounded-sm px-3 py-2 text-small transition-colors', v.selected ? 'bg-accent/10 text-accent' : 'text-text hover:bg-surface-strong hover:text-accent')}>
+                        <span className="chem-wrap min-w-0">{v.label}</span>
+                        <span className="shrink-0 font-mono tabular-nums text-text-secondary">{v.count}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : null)}
             {brand || category ? (
-              <ul className="mb-6 flex flex-wrap gap-2">
+              <ul className="flex w-full flex-wrap gap-2 pt-1">
                 {[
                   category ? { label: categoryNames[category] ?? category, href: href({ category: null, page: 1 }) } : null,
                   brand ? { label: result.facets.brand.find((b) => b.value === brand)?.label ?? brand, href: href({ brand: null, page: 1 }) } : null,
@@ -187,44 +176,23 @@ export default async function SearchPage({ params, searchParams }: Props) {
                   .filter((x): x is { label: string; href: string } => !!x)
                   .map((x) => (
                     <li key={x.href}>
-                      <Link href={x.href} aria-label={tc('removeFilter', { label: x.label })} className={cn(chip, 'bg-surface-strong text-text hover:text-accent')}>
-                        {x.label}
-                        <X aria-hidden size={16} strokeWidth={1.5} />
+                      <Link href={x.href} aria-label={tc('removeFilter', { label: x.label })} className={cn(chip, 'border-accent/40 bg-accent/10 text-accent')}>
+                        {x.label}<X aria-hidden size={16} strokeWidth={1.5} />
                       </Link>
                     </li>
                   ))}
               </ul>
             ) : null}
+          </aside> : null} />
 
-            {result.items.length ? (
-              <ul className="grid gap-3 sm:grid-cols-2 md:gap-6 xl:grid-cols-3">
-                {items.map((p) => (
-                  <li key={p.id}>
-                    <ProductCard product={p} size="md" place="search" />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-body text-text-secondary">{t('noFiltered')}</p>
-            )}
-
-            {result.pageCount > 1 ? (
-              <nav aria-label={tc('pagination')} className="mt-10 flex flex-wrap items-center gap-3">
-                {result.page > 1 ? (
-                  <Button href={href({ page: result.page - 1 })} variant="menu" size="s">
-                    {tc('prev')}
-                  </Button>
-                ) : null}
-                <span className="text-small text-text-secondary">{t('page', { page: result.page, total: result.pageCount })}</span>
-                {result.page < result.pageCount ? (
-                  <Button href={href({ page: result.page + 1 })} variant="menu" size="s">
-                    {tc('next')}
-                  </Button>
-                ) : null}
-              </nav>
-            ) : null}
-          </div>
-        </div>
+          {result.pageCount > 1 ? (
+            <nav aria-label={tc('pagination')} className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              {result.page > 1 ? <Button href={href({ page: result.page - 1 })} variant="menu" size="s">{tc('prev')}</Button> : null}
+              <span className="text-small text-text-secondary">{t('page', { page: result.page, total: result.pageCount })}</span>
+              {result.page < result.pageCount ? <Button href={href({ page: result.page + 1 })} variant="menu" size="s">{tc('next')}</Button> : null}
+            </nav>
+          ) : null}
+        </section>
       ) : null}
 
       {/* Без запроса и при пустой выдаче — разделы каталога: пустой результат не должен быть тупиком */}

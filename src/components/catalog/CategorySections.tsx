@@ -28,7 +28,7 @@ export async function CategorySections({
   const h2 = 'text-h3 font-medium text-text';
 
   return (
-    <div className="mt-24 flex flex-col gap-20 md:mt-32 lg:gap-28">
+    <div className="mt-16 flex flex-col gap-14 lg:gap-20">
       {brands.length ? (
         <section aria-labelledby="cat-brands">
           <h2 id="cat-brands" className={h2}>
@@ -40,7 +40,7 @@ export async function CategorySections({
                 {/* Страница есть не у каждого бренда: остальные ведут на этот раздел с фильтром по бренду */}
                 <Link
                   href={b.page ? `/brands/${b.slug}/` : `${data.href}?brand=${encodeURIComponent(b.slug)}`}
-                  className="flex h-32 flex-col items-center justify-center gap-1 overflow-hidden rounded-card bg-surface p-3 text-center transition-colors hover:bg-surface-strong"
+                  className="flex h-32 flex-col items-center justify-center gap-1 overflow-hidden rounded-card border border-border bg-surface p-3 text-center transition-colors hover:bg-surface-strong"
                 >
                   {b.logo ? (
                     <Image src={b.logo} alt={b.name} width={212} height={172} unoptimized className="h-20 w-auto object-contain" />
@@ -114,7 +114,7 @@ export async function CategorySections({
                       href={d.href}
                       target="_blank"
                       rel="noopener"
-                      className="flex items-center gap-3 rounded-field bg-surface px-5 py-4 text-body text-text transition-colors hover:bg-surface-strong hover:text-accent"
+                      className="flex items-center gap-3 rounded-field border border-border bg-surface px-5 py-4 text-body text-text transition-colors hover:bg-surface-strong hover:text-accent"
                     >
                       <FileText aria-hidden size={22} strokeWidth={1.5} className="shrink-0 text-accent" />
                       {d.title}
@@ -135,7 +135,7 @@ export async function CategorySections({
           </h2>
           <div className="mt-6 flex flex-col gap-3">
             {content.faq.map((f) => (
-              <details key={f.q} className="group rounded-field bg-surface px-5 md:px-6">
+              <details key={f.q} className="group rounded-field border border-border bg-surface px-5 md:px-6">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-body font-medium text-text md:text-lg [&::-webkit-details-marker]:hidden">
                   {f.q}
                   <ChevronDown aria-hidden size={20} strokeWidth={1.5} className="shrink-0 text-accent transition-transform group-open:rotate-180" />
@@ -162,7 +162,7 @@ export async function CategorySections({
         </section>
       ) : null}
 
-      <section id="catalog-request" aria-labelledby="cat-request" className="scroll-mt-28 rounded-block bg-surface p-6 md:p-10 lg:p-14">
+      <section id="catalog-request" aria-labelledby="cat-request" className="scroll-mt-28 rounded-card border border-border bg-surface p-5 md:p-8 lg:p-10">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
           <div>
             <h2 id="cat-request" className="text-h3 font-medium text-text">

@@ -10,7 +10,7 @@ export function CategoryNav({ nav, className }: { nav: CategoryPageData['nav']; 
   return (
     <nav aria-label={t('categories')} className={cn('pb-2', className)}>
       <details open className="group">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-2 text-body font-medium text-text [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-2 text-body font-semibold text-text [&::-webkit-details-marker]:hidden">
           {nav.title}
           <ChevronDown aria-hidden size={18} strokeWidth={1.5} className="shrink-0 text-text-secondary transition-transform group-open:rotate-180" />
         </summary>
@@ -30,7 +30,7 @@ export function CategoryNav({ nav, className }: { nav: CategoryPageData['nav']; 
                 href={item.href}
                 aria-current={item.active ? 'page' : undefined}
                 className={cn(
-                  'block rounded-sm px-3 py-2 text-small transition-colors',
+                  'block rounded-field px-3 py-2.5 text-small transition-colors',
                   item.active ? 'bg-surface-strong font-medium text-accent' : 'text-text hover:text-accent',
                 )}
               >

@@ -89,14 +89,14 @@ export function ProductOrderPanel({
   };
 
   return (
-    <section aria-labelledby={`${uid}-title`} className={cn('rounded-block bg-surface p-5 md:p-7', className)}>
-      <h2 id={`${uid}-title`} className="text-h4 font-medium text-text">
+    <section aria-labelledby={`${uid}-title`} className={cn('rounded-card border-border bg-surface p-4 md:p-5', className)}>
+      <h2 id={`${uid}-title`} className="text-h4 font-semibold text-text">
         {t('title')}
       </h2>
 
       {/* Фасовки: одна — одной строкой; несколько или своя — выбор */}
       {single && !isCustom ? (
-        <p className="mt-4 flex items-baseline justify-between gap-4 rounded-field bg-surface-strong px-4 py-3 text-body text-text">
+        <p className="mt-3 flex flex-wrap items-baseline justify-between gap-2 rounded-field border border-border bg-base px-3 py-3 text-small text-text">
           <span>{options[0].label}</span>
           {options[0].note ? <span className="text-small tabular-nums text-text-secondary">{t('packNumber', { n: options[0].note })}</span> : null}
         </p>
@@ -110,9 +110,9 @@ export function ProductOrderPanel({
                 <label
                   key={o.id}
                   className={cn(
-                    'relative inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill px-4 text-body transition-colors',
+                    'relative inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill border px-3 text-small transition-colors',
                     'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',
-                    checked ? 'bg-accent text-text-on-accent' : 'bg-surface-strong text-text hover:text-accent',
+                    checked ? 'border-accent bg-accent/10 text-accent' : 'border-border bg-base text-text hover:text-accent',
                   )}
                 >
                   <input
@@ -159,7 +159,7 @@ export function ProductOrderPanel({
         </div>
       ) : null}
 
-      <div className="mt-6 grid gap-6 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-10">
+      <div className="mt-4 grid gap-4">
         <QuantityStepper
           label={t('quantity')}
           value={quantity}
@@ -170,7 +170,7 @@ export function ProductOrderPanel({
         <AnalogueChoice name={`${uid}-analogue`} value={analogue} onChange={setAnalogue} />
       </div>
 
-      <div className="mt-7 grid gap-2 sm:grid-cols-2">
+      <div id="product-order-actions" className="mt-5 grid gap-2">
         {inCart ? (
           <span ref={linkWrapRef} className="contents">
             <Button href="/rfq/" onClick={openCartDrawer} aria-haspopup="dialog" variant="menu" size="m" iconStart={<Check aria-hidden size={18} strokeWidth={2} />}>
@@ -185,6 +185,7 @@ export function ProductOrderPanel({
         <Button
           variant="secondary"
           size="m"
+          className="border-border bg-transparent text-text"
           aria-haspopup="dialog"
           onClick={(e) => openOneClick({ product, selection: { packagingId, quantity, analogue, customAmount, customUnit }, trigger: e.currentTarget })}
         >
@@ -195,7 +196,7 @@ export function ProductOrderPanel({
         {announcement}
       </span>
 
-      <p className="mt-4 text-small text-text-secondary">{t('note')}</p>
+      <p className="mt-3 text-small text-text-secondary">{t('note')}</p>
       <TrackedLink
         href={phone.href}
         event="click_phone"

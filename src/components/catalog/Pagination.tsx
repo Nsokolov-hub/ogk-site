@@ -35,7 +35,7 @@ export function Pagination({
   const t = useTranslations('catalog');
   if (pageCount <= 1) return null;
   const href = (page: number) => catalogHref(basePath, { filters: query.filters, sort: query.sort, page });
-  const item = 'inline-grid h-10 min-w-10 place-items-center rounded-pill px-3 text-small font-medium transition-colors';
+  const item = 'inline-grid h-11 min-w-11 place-items-center rounded-pill px-3 text-small font-medium transition-colors';
   const link = `${item} text-text hover:bg-surface-strong hover:text-accent`;
   const disabled = `${item} text-text-secondary/50`;
 
@@ -61,7 +61,7 @@ export function Pagination({
               {p >= start && p <= end ? (
                 <span
                   aria-current={p === end ? 'page' : undefined}
-                  className={cn(item, 'bg-accent text-text-on-accent')}
+                  className={cn(item, 'bg-accent/10 border border-accent text-accent')}
                 >
                   <span className="sr-only">{t('page', { n: p })}: </span>
                   {p}

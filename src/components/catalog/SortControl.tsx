@@ -18,7 +18,7 @@ export function SortControl({ basePath, query }: { basePath: string; query: Cata
   const { fieldId } = useFieldIds();
 
   return (
-    <form method="get" action={localizedPath(locale, basePath)} className="flex items-center gap-2">
+    <form method="get" action={localizedPath(locale, basePath)} className="flex min-w-0 flex-wrap items-center gap-2">
       {(Object.entries(query.filters) as [FacetKey, string[]][]).flatMap(([key, values]) =>
         values.map((v) => <input key={`${key}-${v}`} type="hidden" name={key} value={v} />),
       )}
@@ -34,7 +34,7 @@ export function SortControl({ basePath, query }: { basePath: string; query: Cata
             track('catalog_filter', { path: basePath, action: 'sort', sort: e.target.value });
             navigate(catalogHref(basePath, { filters: query.filters, sort: e.target.value as CatalogSort }));
           }}
-          className="h-10 cursor-pointer appearance-none rounded-pill border border-border bg-surface py-0 pl-4 pr-10 text-small text-text outline-offset-0 transition-colors hover:border-text-secondary"
+          className="h-11 max-w-full cursor-pointer appearance-none rounded-pill border border-border bg-base py-0 pl-4 pr-10 text-base lg:text-small text-text outline-offset-0 transition-colors hover:border-text-secondary"
         >
           {SORTS.map((s) => (
             <option key={s} value={s} className="bg-surface-raised">

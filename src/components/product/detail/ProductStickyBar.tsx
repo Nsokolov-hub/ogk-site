@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn';
 import { useOneClickStore } from '@/lib/one-click-store';
 
 /** Пока на экране один из этих блоков, панель не нужна: действие уже перед глазами, а подвал она бы закрыла */
-const HIDE_NEAR = ['#product-order', '#product-request', 'footer'];
+const HIDE_NEAR = ['#product-order-actions', '#product-request', 'footer'];
 
 /**
  * Нижняя панель карточки на телефоне и планшете (аудит 11.11.2026): на первом экране карточки там только название
@@ -41,9 +41,9 @@ export function ProductStickyBar({ product, phone }: { product: ProductPreview; 
       aria-hidden={visible ? undefined : true}
       inert={!visible}
       className={cn(
-        'glass-overlay fixed inset-x-0 bottom-0 z-[80] flex items-center gap-2 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]',
-        'shadow-[0_-8px_24px_rgb(0_0_0/0.3)] transition-transform duration-300 motion-reduce:transition-none lg:hidden',
-        visible ? 'translate-y-0' : 'translate-y-full',
+        'fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-[80] flex items-center gap-2 border-t border-border bg-base px-4 py-3',
+        'shadow-[0_-8px_24px_rgb(0_0_0/0.2)] transition-[transform,opacity,visibility] duration-200 motion-reduce:transition-none lg:hidden',
+        visible ? 'visible translate-y-0 opacity-100' : 'invisible translate-y-2 opacity-0',
       )}
     >
       <Button
