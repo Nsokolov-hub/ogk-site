@@ -4,8 +4,8 @@ import type { Locale } from '@/i18n/routing';
 /**
  * SEO-слой: canonical, hreflang и robots для всех страниц по одним правилам (ТЗ 4.3, 4.4, 10.1).
  *
- * - canonical — на себя внутри языка и без query: UTM и служебные параметры его не меняют (URL-09, EN-02);
- * - hreflang ru / en / x-default — только у пары страниц, где есть перевод (EN-02);
+ * - canonical — на себя внутри языка, с номером страницы при пагинации; UTM и служебные параметры его не меняют;
+ * - hreflang ru / en / x-default — только у индексируемых страниц, где есть перевод;
  * - EN-страница без перевода: noindex, follow и canonical на русскую версию — полуанглийских страниц
  *   в индексе нет, а переключатель языка всё равно ведёт на ту же страницу (EN-03, EN-05);
  * - index: false — noindex, follow (SEO-07 для товаров с низкой полнотой, служебные страницы).
@@ -51,7 +51,8 @@ export function pageMetadata(p: {
   const { locale, path, hasEn = false, index = true } = p;
   const untranslated = locale !== 'ru' && !hasEn;
   const canonicalLocale = untranslated ? 'ru' : locale;
-  const canonical = `${localizedPath(canonicalLocale, path)}${p.canonicalQuery ? `?${p.canonicalQuery}` : ''}`;
+  const canonicalPath = `${path}${p.canonicalQuery ? `?${p.canonicalQuery}` : ''}`;
+  const canonical = localizedPath(canonicalLocale, canonicalPath);
   const noindex = !index || untranslated;
 
   return {
@@ -59,7 +60,9 @@ export function pageMetadata(p: {
     description: p.description,
     alternates: {
       canonical,
-      languages: hasEn ? { ru: path, en: `/en${path}`, 'x-default': path } : undefined,
+      languages: hasEn && !noindex
+        ? { ru: canonicalPath, en: localizedPath('en', canonicalPath), 'x-default': canonicalPath }
+        : undefined,
     },
     robots: noindex ? { index: false, follow: true } : undefined,
     openGraph: {

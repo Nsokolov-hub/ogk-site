@@ -91,12 +91,18 @@ async function sections(): Promise<Record<string, Entry[]>> {
   };
 }
 
-const productEntries = async (n: number): Promise<Entry[]> =>
-  (await productsPage(n)).items.map((p) => ({ path: `/product/${p.slug}/`, lastmod: p.updatedAt, hasEn: p.hasEn }));
+async function productEntries(n: number): Promise<Entry[]> {
+  const page = await productsPage(n);
+  if (page.page !== n || n > page.pageCount) return [];
+  return page.items.map((p) => ({ path: `/product/${p.slug}/`, lastmod: p.updatedAt, hasEn: p.hasEn }));
+}
 
 /** Вещества по CAS (/cas/<cas>/): английские версии в карту идут только при CAS_EN_INDEXED (lib/seo) */
-const casEntries = async (n: number): Promise<Entry[]> =>
-  (await getCasSitemap(n)).items.map((c) => ({ path: `/cas/${c.cas}/`, lastmod: c.updatedAt, hasEn: CAS_EN_INDEXED }));
+async function casEntries(n: number): Promise<Entry[]> {
+  const page = await getCasSitemap(n);
+  if (n > page.pageCount) return [];
+  return page.items.map((c) => ({ path: `/cas/${c.cas}/`, lastmod: c.updatedAt, hasEn: CAS_EN_INDEXED }));
+}
 
 /** Файлы карты: ru — как есть, en-* — только переведённые страницы; пустые файлы не выводим */
 function files(name: string, entries: Entry[]): Record<string, { loc: string; lastmod: string }[]> {
@@ -132,13 +138,21 @@ export async function sitemapIndexXml(): Promise<string> {
 }
 
 export async function sitemapFileXml(name: string): Promise<string | null> {
-  const product = name.match(/^(en-)?products-(\d+)$/);
-  const cas = name.match(/^(en-)?cas-(\d+)$/);
-  const urls = product
-    ? files(`products-${product[2]}`, await productEntries(Number(product[2])))[name]
-    : cas
-      ? files(`cas-${cas[2]}`, await casEntries(Number(cas[2])))[name]
-      : (await sitemapFiles())[name];
+  const numbered = name.match(/^(?:en-)?(products|cas)-(\d+)$/);
+  let urls: { loc: string; lastmod: string }[] | undefined;
+  if (numbered) {
+    const [, section, rawPage] = numbered;
+    const page = Number(rawPage);
+    if (!Number.isSafeInteger(page) || page < 1 || String(page) !== rawPage) return null;
+    if (section === 'cas' && name.startsWith('en-') && !CAS_EN_INDEXED) return null;
+    const entries = section === 'products' ? await productEntries(page) : await casEntries(page);
+    urls = files(`${section}-${page}`, entries)[name];
+  } else {
+    const section = name.replace(/^en-/, '');
+    if (!['pages', 'catalog', 'substances', 'brands', 'services', 'solutions', 'articles'].includes(section)) return null;
+    const entries = await sections();
+    urls = files(section, entries[section])[name];
+  }
   if (!urls) return null;
   const items = urls.map((u) => `  <url>\n    <loc>${esc(u.loc)}</loc>\n    <lastmod>${u.lastmod}</lastmod>\n  </url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${items}\n</urlset>\n`;
