@@ -8,7 +8,7 @@ export function SubscribeSection({ subscribe, docs }: { subscribe: HomeContent['
   return (
     <section aria-labelledby="subscribe-title" className="mt-24 md:mt-32 lg:mt-40">
       <Container>
-        <div className="grid gap-8 rounded-block bg-surface-raised p-6 md:p-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-16 lg:p-14 2xl:gap-24">
+        <div className="grid gap-6 rounded-block border border-border bg-surface p-5 md:p-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-8">
           <div>
             <h2 id="subscribe-title" className="text-h2 font-medium text-text">
               {subscribe.title} <span className="text-accent">{subscribe.accent}</span>

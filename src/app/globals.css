@@ -10,56 +10,52 @@
   --breakpoint-2xl: 1440px;
 
   /* Цвета */
-  --color-base: #1c1c1c;
-  --color-base-deep: #0e0e0e;
-  --color-surface: rgb(53 61 49 / 0.2);
-  --color-surface-strong: rgb(53 61 49 / 0.3);
-  --color-surface-raised: #2a2d29;
-  /* Карточка товара — по эталону заказчика: подложка, контур, окно превью, приглушённые подписи, зелёная кнопка */
-  --color-card: #202320;
-  --color-card-line: #333833;
-  --color-well: #141714;
-  --color-card-muted: #7c827c;
-  --color-card-text: #eaeaea;
-  --color-card-green: #68c276;
-  --color-card-green-line: #58a665;
-  --color-glow: rgb(46 92 58 / 0.45);
-  --color-accent: #82ee8d;
-  --color-accent-hover: #c4ffca;
-  --color-text: #e7e7e7;
-  --color-text-secondary: #acacac;
-  --color-text-placeholder: #9a9a9a;
-  --color-text-on-accent: #1c1c1c;
-  --color-border: rgb(231 231 231 / 0.13);
-  --color-border-strong: #acacac;
-  --color-error: #ff6b5a;
-  --color-warning: #f5c451;
-  --color-success: #82ee8d;
+  --color-base: #070908;
+  --color-base-deep: #050706;
+  --color-surface: #121816;
+  --color-surface-strong: #1a2420;
+  --color-surface-raised: #1a2420;
+  --color-card: #121816;
+  --color-card-line: #24302a;
+  --color-well: #0b100d;
+  --color-card-muted: #93a399;
+  --color-card-text: #f3f7f4;
+  --color-card-green: #3ee07a;
+  --color-card-green-line: #3ee07a;
+  --color-glow: rgb(62 224 122 / 0.12);
+  --color-accent: #3ee07a;
+  --color-accent-hover: #69ed98;
+  --color-text: #f3f7f4;
+  --color-text-secondary: #93a399;
+  --color-text-placeholder: #93a399;
+  --color-text-on-accent: #052112;
+  --color-border: #24302a;
+  --color-border-strong: #5c7063;
+  --color-error: #ff6b78;
+  --color-warning: #e7c15a;
+  --color-success: #3ee07a;
 
-  /*
-   * Шрифт бренда — LT Superior (ТЗ 11.1). Пока нет файлов и веб-лицензии, работает запасной Manrope
-   * с близкими метриками. Когда файлы появятся: next/font/local в layout и его переменная первой в списке.
-   */
   --font-sans: var(--font-manrope), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, Consolas, monospace;
 
   /*
    * Типографика: шесть ступеней на всю страницу, резиновые между 360 и 1440 px.
    * Самое крупное — первый экран, дальше заметно мельче: так видна иерархия.
    */
   /* Первый экран: 28 → 52 px; H1 главной из ТЗ 10.3 укладывается в 2 строки от 768 px */
-  --text-h1: clamp(1.75rem, 1.2rem + 2.27vw, 3.375rem);
+  --text-h1: clamp(1.875rem, 1.3rem + 2.6vw, 3.75rem);
   --text-h1--line-height: 1.08;
   --text-h1--letter-spacing: -0.02em;
   /* Заголовок секции: 28 → 44 px */
-  --text-h2: clamp(1.75rem, 1.35rem + 1.6vw, 2.75rem);
+  --text-h2: clamp(1.5rem, 1.25rem + 1.5vw, 2.25rem);
   --text-h2--line-height: 1.12;
   --text-h2--letter-spacing: -0.015em;
   /* Заголовок рабочих страниц (категория, товар): 28 → 36 px — товары начинаются выше */
-  --text-title: clamp(1.75rem, 1.55rem + 0.75vw, 2.25rem);
+  --text-title: clamp(1.625rem, 1.4rem + 1.2vw, 2.25rem);
   --text-title--line-height: 1.12;
   --text-title--letter-spacing: -0.015em;
   /* Название пункта, карточки услуги: 20 → 28 px */
-  --text-h3: clamp(1.25rem, 1.05rem + 0.9vw, 1.75rem);
+  --text-h3: clamp(1.125rem, 1.05rem + 0.65vw, 1.5rem);
   --text-h3--line-height: 1.2;
   --text-h4: clamp(1.125rem, 1.05rem + 0.35vw, 1.25rem);
   --text-h4--line-height: 1.3;
@@ -75,11 +71,11 @@
   --text-caption--line-height: 1.4;
 
   /* Скругления: кнопки / блоки / поля и мелкие элементы */
-  --radius-pill: 100px;
-  --radius-block: 32px;
-  --radius-card: 24px;
-  --radius-field: 16px;
-  --radius-sm: 12px;
+  --radius-pill: 999px;
+  --radius-block: 20px;
+  --radius-card: 16px;
+  --radius-field: 12px;
+  --radius-sm: 8px;
 
   /* Анимации */
   --animate-hero-zoom: hero-zoom 20s ease-in-out infinite alternate;
@@ -152,9 +148,14 @@
 @layer base {
   html {
     scroll-behavior: smooth;
-    scroll-padding-top: 160px;
+    scroll-padding-top: 88px;
     -webkit-text-size-adjust: 100%;
     color-scheme: dark;
+    --mobile-nav-height: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+
+  @media (width < 1024px) {
+    body { padding-bottom: var(--mobile-nav-height); }
   }
 
   body {
@@ -246,18 +247,14 @@
   }
 }
 
-/* Заливка капсулы шапки по макету «Headder» (правки 02.11.2026): surface и размытие под ним */
 @utility glass {
-  background-color: var(--color-surface);
-  -webkit-backdrop-filter: blur(40px);
-  backdrop-filter: blur(40px);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-base);
 }
-/* Всплывающие окна — та же заливка; то, что под окном, ещё и притемнено: иначе светлые картинки под меню
-   размываются в светлое пятно и текст на нём не читается */
 @utility glass-overlay {
+  border: 1px solid var(--color-border);
   background-color: var(--color-surface);
-  -webkit-backdrop-filter: blur(40px) brightness(0.45);
-  backdrop-filter: blur(40px) brightness(0.45);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.35);
 }
 
 /*
@@ -389,21 +386,22 @@
   }
 }
 
-@media (min-width: 768px) {
-  .store-home > section > .mx-auto { max-width: none; padding-inline: 80px; }
-  .store-home > section + section { margin-top: 80px; }
-}
+.store-home > section + section { margin-top: clamp(44px, 6vw, 80px); }
+.store-design-type, .hero-plates, .not-found-banner { font-family: var(--font-sans); }
 
-@font-face {
-  font-family: 'LT Superior';
-  src: url('../fonts/lt-superior/LTSuperior-Medium.woff') format('woff');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
+.home-hero {
+  isolation: isolate;
+  background: radial-gradient(ellipse 75% 45% at 50% 0%, rgb(62 224 122 / 0.13), transparent 80%);
 }
-.store-design-type, .hero-plates, .not-found-banner {
-  font-family: 'LT Superior', var(--font-sans);
-  font-weight: 500;
+.home-hero::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: '';
+  pointer-events: none;
+  background-image: linear-gradient(to right, rgb(62 224 122 / 0.07) 1px, transparent 1px), linear-gradient(to bottom, rgb(62 224 122 / 0.07) 1px, transparent 1px);
+  background-size: 4.5rem 4.5rem;
+  mask-image: radial-gradient(ellipse 85% 65% at 50% 0%, black 15%, transparent 85%);
 }
 
 .offer-rail {
@@ -456,8 +454,8 @@
 /* The exported emblem's rim is cut off at the canvas edges. Keep its centre inside a complete circular border. */
 .offer-art-lgc img { max-width: none; width: 110%; height: 110%; left: -5%; top: -5%; }
 .offer-art-stock img { width: 78.36%; height: 37.65%; left: 13.45%; top: 35.63%; }
-.store-heading { font-size: clamp(28px, 3.34vw, 48px); line-height: 1.31; font-weight: 500; }
-.store-subtitle { margin-top: 28px; font-size: clamp(17px, 1.67vw, 24px); line-height: 1.17; color: var(--color-text-secondary); }
+.store-heading { font-size: var(--text-h2); line-height: 1.2; font-weight: 650; }
+.store-subtitle { margin-top: 12px; font-size: var(--text-lead); line-height: 1.5; color: var(--color-text-secondary); }
 .store-heading, .store-subtitle, .offer-title, .offer-description { text-box: trim-both cap alphabetic; }
 .not-found-banner {
   position: relative;
@@ -480,5 +478,5 @@
 @media (min-width: 768px) { .offer-rail { --columns: 2; } }
 @media (min-width: 1024px) {
   .offer-rail { --columns: 3; }
-  .offer-card { min-height: clamp(450px, 38.9vw, 560px); }
+  .offer-card { min-height: 340px; }
 }

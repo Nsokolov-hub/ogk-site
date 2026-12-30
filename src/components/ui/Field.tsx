@@ -6,10 +6,10 @@ import { cn } from '@/lib/cn';
 /** Общий вид полей ввода: фон surface-strong, скругление 16, рамка появляется на hover/focus */
 export function fieldClasses(invalid?: boolean, className?: string) {
   return cn(
-    'ym-disable-keys w-full rounded-field border bg-surface-strong px-4 py-3 text-body text-text md:px-[22px] md:py-[14px] md:text-lg',
-    'placeholder:text-text-placeholder transition-colors duration-300 outline-offset-0',
-    'hover:border-border focus-visible:border-border-strong',
-    invalid ? 'border-error hover:border-error' : 'border-transparent',
+    'ym-disable-keys w-full min-w-0 rounded-field border bg-base px-4 py-3 text-body text-text',
+    'placeholder:text-text-placeholder transition-colors duration-150 outline-offset-[-2px]',
+    'hover:border-border-strong focus-visible:border-accent',
+    invalid ? 'border-error hover:border-error' : 'border-border-strong',
     className,
   );
 }

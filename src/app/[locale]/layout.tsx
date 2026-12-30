@@ -28,6 +28,13 @@ const manrope = localFont({
   variable: '--font-manrope',
   display: 'swap',
 });
+const plexMono = localFont({
+  src: '../../fonts/ibm-plex-mono/ibm-plex-mono-latin-400.woff2',
+  weight: '400',
+  variable: '--font-plex-mono',
+  display: 'swap',
+  preload: false,
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.ogk-chem.ru'),
@@ -44,7 +51,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#1c1c1c',
+  themeColor: '#070908',
   colorScheme: 'dark',
 };
 
@@ -77,7 +84,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   };
 
   return (
-    <html lang={locale} className={manrope.variable}>
+    <html lang={locale} className={`${manrope.variable} ${plexMono.variable}`}>
       <body>
         {/* В браузер — только разделы словаря, которые читают клиентские компоненты (i18n/client-messages) */}
         <NextIntlClientProvider messages={clientMessages(messages)}>

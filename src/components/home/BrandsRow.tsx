@@ -38,7 +38,7 @@ export function BrandsRow({ items }: { items: BrandRef[] }) {
 
   return (
     <div>
-      <ul ref={listRef} className="scroll-row -mx-4 gap-3 px-4 md:-mx-6 md:gap-4 md:px-6 lg:mx-0 lg:px-0">
+      <ul ref={listRef} className="scroll-row -mx-4 gap-3 px-4 md:gap-4 lg:mx-0 lg:px-0">
         {items.map((b) => (
           <li key={b.slug}>
             <Link

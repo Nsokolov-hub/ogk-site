@@ -24,8 +24,8 @@ export function SectionHeading({
   className?: string;
 }) {
   return (
-    <div className={cn('mb-8 max-w-[880px] lg:mb-12', className)}>
-      <Tag id={id} className="text-h2 font-medium text-text">
+    <div className={cn('mb-6 max-w-[760px] lg:mb-8', className)}>
+      <Tag id={id} className="text-h2 font-semibold text-text">
         {title}
         {accent ? (
           <>
@@ -34,7 +34,7 @@ export function SectionHeading({
           </>
         ) : null}
       </Tag>
-      {subtitle ? <p className="mt-3 text-lead text-text-secondary md:mt-4">{subtitle}</p> : null}
+      {subtitle ? <p className="mt-3 text-body leading-relaxed text-text-secondary">{subtitle}</p> : null}
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
   );

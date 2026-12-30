@@ -21,7 +21,17 @@
     "menuTitle": "Site menu",
     "mainNav": "Main menu",
     "langLabel": "Site language",
-    "menu": "Menu"
+    "menu": "Menu",
+    "solutions": "Solutions",
+    "homeShort": "Home",
+    "search": "Search",
+    "quote": "Quote",
+    "more": "More",
+    "mobileNav": "Mobile navigation",
+    "sendRequest": "Request a quote",
+    "call": "Call",
+    "write": "Email",
+    "company": "Company"
   },
   "siteMenu": {
     "title": "Site sections",
@@ -47,7 +57,7 @@
   },
   "search": {
     "label": "Search the catalog",
-    "placeholder": "Name, cat. no. or CAS",
+    "placeholder": "Name, SKU or CAS",
     "submit": "Search",
     "loading": "Searching…",
     "error": "Suggestions failed to load. Press “Search” to see all results.",
@@ -66,7 +76,7 @@
       "casOffers": "{n, plural, one {# offer} other {# offers}}"
     },
     "casTypo": "This looks like a CAS number with a typo: the last (check) digit does not match. Please check the number.",
-    "headerPlaceholder": "Name, catalogue no., CAS, etc."
+    "headerPlaceholder": "Name, SKU, CAS"
   },
   "footer": {
     "nav": "Site sections",
@@ -192,7 +202,7 @@
   "home": {
     "meta": {
       "title": "Reference standards, reagents and consumables for pharmaceutical labs — OGK-CHEM",
-      "description": "Supply of EDQM, USP and LGC reference standards, reagents and HPLC consumables for pharmaceutical laboratories. Request a quote and get a reply within 2 business hours."
+      "description": "Supply of EDQM, USP and LGC reference standards, reagents and HPLC consumables for pharmaceutical laboratories. Search by CAS or catalog number and request a quote."
     },
     "hero": {
       "region": "Featured offers",
@@ -231,11 +241,20 @@
       "listAction": "Send a list",
       "fileTitle": "Already have an item list?",
       "fileText": "Attach an Excel, CSV, PDF or DOCX file without adding each item to the cart.",
-      "parseList": "Match an item list to the catalog"
+      "parseList": "Match an item list to the catalog",
+      "title": "Reference standards and reagents for laboratories",
+      "lead": "Chemical products, standards and consumables for professional laboratories. Request pricing, packaging and delivery details for your requirements.",
+      "openCatalog": "Open catalog",
+      "howRequest": "How a request works",
+      "sections": "Catalog sections",
+      "searchTitle": "Find the products you need",
+      "singleTitle": "Find a specific product",
+      "singleText": "Search by name, CAS or catalog number.",
+      "listText": "Paste multiple items and quantities to find matches."
     },
     "offers": {
-      "title": "<accent>Special</accent> offers",
-      "subtitle": "Individual pricing, stock availability and favourable terms",
+      "title": "Popular <accent>categories</accent>",
+      "subtitle": "Products, documentation and services on request",
       "more": "View details",
       "page": "Offers, page {page}",
       "keys": {
@@ -244,25 +263,43 @@
       },
       "glucose": {
         "title": "Alfa-D-Glucose Monohydrate (Aozeal)",
-        "text": "Discounted and in stock at OGK-CHEM"
+        "text": "Request packaging, price and availability"
       },
       "lgc": {
-        "title": "LGC promotion",
-        "text": "Up to 25% off more than 1,500 items until the end of the year! Discounted items in stock"
+        "title": "LGC reference standards",
+        "text": "Browse the manufacturer and request commercial terms"
       },
       "customs": {
         "title": "Customs clearance",
         "text": "Customs clearance services for pharmaceutical shipments"
       },
       "stock": {
-        "title": "Products in stock at OGK-CHEM",
-        "text": "A wide range of products in stock with fast delivery"
+        "title": "Products on request",
+        "text": "Find an item and request availability and delivery details"
       }
     },
     "notFound": {
       "title": "Can’t find the <accent>right</accent> product?",
       "text": "<contact>Contact us</contact> or send a request through the website",
       "cta": "Go to contacts"
+    },
+    "directions": {
+      "title": "Products and services for laboratories",
+      "subtitle": "Choose a category or find products by their exact identifiers.",
+      "howTitle": "From search to supply",
+      "howLead": "Collect your items, send a request and agree on the commercial terms.",
+      "findTitle": "1. Find products",
+      "findText": "Search by name, CAS, catalog number or a list of items.",
+      "quoteTitle": "2. Request a quote",
+      "quoteText": "Specify packaging, quantity and requirements for pricing and lead times.",
+      "supplyTitle": "3. Agree on supply",
+      "supplyText": "Confirm commercial terms, documents and delivery arrangements.",
+      "send": "Request a quote",
+      "resources": "Industry solutions and resources",
+      "solutions": "Industry solutions",
+      "allSolutions": "All solutions",
+      "articles": "Articles and resources",
+      "allArticles": "All articles"
     }
   },
   "notFound": {

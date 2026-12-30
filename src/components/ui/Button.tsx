@@ -6,7 +6,7 @@ export type ButtonVariant = 'menu' | 'primary' | 'secondary' | 'ghost' | 'card' 
 export type ButtonSize = 's' | 'm' | 'l';
 
 const base =
-  'inline-flex shrink-0 select-none items-center justify-center gap-2.5 rounded-pill border text-center whitespace-nowrap ' +
+  'inline-flex min-w-0 max-w-full shrink-0 select-none items-center justify-center gap-2 rounded-pill border text-center whitespace-normal ' +
   'transition-[background-color,color,border-color,transform,opacity] duration-300 active:scale-[0.97] ' +
   'disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-60';
 
@@ -14,7 +14,7 @@ const base =
 const variants: Record<ButtonVariant, string> = {
   menu: 'border-accent bg-transparent text-accent hover:bg-accent hover:text-text-on-accent',
   primary: 'border-accent bg-accent text-text-on-accent hover:border-accent-hover hover:bg-accent-hover',
-  secondary: 'border-transparent bg-surface-strong text-accent hover:text-accent-hover',
+  secondary: 'border-border bg-surface text-text hover:border-accent hover:text-accent',
   ghost: 'border-transparent bg-transparent px-0 text-text hover:text-accent',
   // Кнопка карточки товара по эталону: тонкий зелёный контур, скругление 8 px; «В корзине» — заливка
   card: 'rounded-lg border-card-green-line bg-transparent text-card-green hover:bg-card-green-line/12',
@@ -22,9 +22,9 @@ const variants: Record<ButtonVariant, string> = {
 };
 
 const sizes: Record<ButtonSize, string> = {
-  s: 'h-10 px-5 text-small font-medium sm:px-6 sm:text-body',
-  m: 'h-12 px-[22px] text-body font-semibold sm:text-lg',
-  l: 'h-14 w-full px-6 text-lg font-normal sm:text-2xl',
+  s: 'min-h-10 px-4 py-2 text-small font-semibold',
+  m: 'min-h-12 px-5 py-2 text-body font-semibold',
+  l: 'min-h-14 w-full px-6 py-3 text-body font-semibold',
 };
 
 export function buttonClasses(variant: ButtonVariant = 'primary', size: ButtonSize = 'm', className?: string) {
@@ -58,7 +58,7 @@ export function Button(props: ButtonProps) {
   const content = (
     <>
       {iconStart}
-      <span>{children}</span>
+      <span className="min-w-0 break-words">{children}</span>
       {icon}
     </>
   );

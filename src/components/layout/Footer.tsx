@@ -1,5 +1,4 @@
-import Image from 'next/image';
-import { FileText } from 'lucide-react';
+import { FileText, Mail, MapPin, Phone } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import type { SiteSettings } from '@/types/settings';
 import { Container } from '@/components/ui/Container';
@@ -9,93 +8,44 @@ import { LangSwitcher } from './LangSwitcher';
 import { FOOTER_NAV } from './navigation';
 import { TrackedLink } from './TrackedLink';
 
-/** Подвал как на лендинге: меню, капсула с глобусом и контактами, юридические документы, реквизиты */
 export async function Footer({ settings }: { settings: SiteSettings }) {
   const t = await getTranslations('footer');
   const th = await getTranslations('header');
+  const tm = await getTranslations('siteMenu');
   const year = new Date().getFullYear();
-  const linkCls = 'transition-colors hover:text-accent';
-
+  const linkClass = 'transition-colors hover:text-accent';
+  const extra = [{ href: '/substances/', label: tm('substances') }, { href: '/delivery/', label: tm('delivery') }, { href: '/documents/', label: tm('documents') }];
   return (
-    <footer className="mt-24 bg-base-deep pb-10 pt-14 md:mt-32 lg:mt-40 lg:pt-20">
+    <footer className="mt-16 border-t border-border bg-base-deep py-8 md:mt-24 md:py-12">
       <Container>
-        <div className="flex items-center justify-between gap-6">
-          <Link href="/" aria-label={th('home')} className="inline-block rounded-sm">
-            <Logo alt="" className="h-12 md:h-16 lg:h-20" />
-          </Link>
-          {/* Язык сайта — в подвале (правки дизайна 02.11.2026) */}
+        <div className="flex items-center justify-between gap-5 border-b border-border pb-6">
+          <Link href="/" aria-label={th('home')} className="inline-block rounded-sm"><Logo alt="" className="h-10" /></Link>
           <LangSwitcher />
         </div>
-
-        <div className="mt-10 grid gap-10 lg:mt-14 lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-12">
+        <div className="grid gap-8 py-8 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1.2fr)_minmax(0,1fr)]">
+          <div className="space-y-3 text-small text-text-secondary">
+            <h2 className="font-semibold text-text">{th('contacts')}</h2>
+            <TrackedLink href={settings.phone.href} event="click_phone" params={{ place: 'footer' }} className={`flex items-center gap-2 font-semibold text-text ${linkClass}`}><Phone aria-hidden size={16} className="shrink-0 text-accent" />{settings.phone.display}</TrackedLink>
+            <TrackedLink href={`mailto:${settings.emails.order}`} event="click_email" params={{ place: 'footer' }} className={`flex items-center gap-2 break-all ${linkClass}`}><Mail aria-hidden size={16} className="shrink-0 text-accent" />{settings.emails.order}</TrackedLink>
+            <TrackedLink href={`mailto:${settings.emails.info}`} event="click_email" params={{ place: 'footer' }} className={`flex items-center gap-2 break-all ${linkClass}`}><Mail aria-hidden size={16} className="shrink-0 text-accent" />{settings.emails.info}</TrackedLink>
+            <p className="flex gap-2"><MapPin aria-hidden size={16} className="mt-0.5 shrink-0 text-accent" />{settings.address.full}</p>
+            <p>{settings.hours}</p>
+          </div>
           <nav aria-label={t('nav')}>
-            <ul className="grid grid-cols-2 gap-x-6 gap-y-3 text-lg font-medium text-text sm:w-fit lg:grid-cols-1 lg:gap-y-2 lg:text-h4">
-              {FOOTER_NAV.map((item) => (
-                <li key={item.key}>
-                  <Link href={item.href} className={linkCls}>
-                    {t(`menu.${item.key}`)}
-                  </Link>
-                </li>
-              ))}
+            <h2 className="mb-3 text-small font-semibold text-text">{t('nav')}</h2>
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-small text-text-secondary">
+              {FOOTER_NAV.map((item) => <li key={item.key}><Link href={item.href} className={linkClass}>{t(`menu.${item.key}`)}</Link></li>)}
+              {extra.map((item) => <li key={item.href}><Link href={item.href} className={linkClass}>{item.label}</Link></li>)}
             </ul>
           </nav>
-
-          {/* Капсула с контактами */}
-          <div className="flex w-fit max-w-full items-center gap-4 rounded-[60px] bg-surface-raised p-2 pr-6 sm:gap-6 sm:rounded-pill sm:p-3 sm:pr-10">
-            <div aria-hidden className="relative size-24 shrink-0 sm:size-32 lg:size-[156px]">
-              <Image src="/images/footer/globe.svg" alt="" fill unoptimized className="object-contain" />
-              <Image src="/images/footer/globe-text.svg" alt="" fill unoptimized className="animate-spin-slow object-contain" />
-            </div>
-            <ul className="flex min-w-0 flex-col gap-1.5 text-body font-medium text-text sm:text-lg">
-              <li>
-                <TrackedLink href={settings.phone.href} event="click_phone" params={{ place: 'footer' }} className={`${linkCls} whitespace-nowrap`}>
-                  {settings.phone.display}
-                </TrackedLink>
-              </li>
-              <li>
-                <TrackedLink href={`mailto:${settings.emails.info}`} event="click_email" params={{ place: 'footer' }} className={`${linkCls} break-all`}>
-                  {settings.emails.info}
-                </TrackedLink>
-              </li>
-              <li>
-                <TrackedLink href={`mailto:${settings.emails.order}`} event="click_email" params={{ place: 'footer' }} className={`${linkCls} break-all`}>
-                  {settings.emails.order}
-                </TrackedLink>
-              </li>
-            </ul>
-          </div>
-
-          <div className="flex flex-col gap-3 text-small text-text lg:items-end lg:text-right">
-            <p className="font-medium text-text-secondary">{t('documents')}</p>
-            <a href={settings.docs.consent} target="_blank" rel="noopener" className={`${linkCls} max-w-[260px]`}>
-              {t('consent')}
-              <span className="sr-only"> {t('newTab')}</span>
-            </a>
-            <a href={settings.docs.privacy} target="_blank" rel="noopener" className={linkCls}>
-              {t('privacy')}
-              <span className="sr-only"> {t('newTab')}</span>
-            </a>
-            <a href={settings.docs.card} target="_blank" rel="noopener" className={`${linkCls} inline-flex items-center gap-2`}>
-              <FileText aria-hidden size={18} strokeWidth={1.5} className="text-accent" />
-              {t('card')}
-              <span className="sr-only"> {t('newTab')}</span>
-            </a>
+          <div className="flex flex-col gap-3 text-small text-text-secondary">
+            <h2 className="font-semibold text-text">{t('documents')}</h2>
+            <a href={settings.docs.consent} target="_blank" rel="noopener" className={linkClass}>{t('consent')}<span className="sr-only"> {t('newTab')}</span></a>
+            <a href={settings.docs.privacy} target="_blank" rel="noopener" className={linkClass}>{t('privacy')}<span className="sr-only"> {t('newTab')}</span></a>
+            <a href={settings.docs.card} target="_blank" rel="noopener" className={`inline-flex items-center gap-2 ${linkClass}`}><FileText aria-hidden size={17} className="shrink-0 text-accent" />{t('card')}<span className="sr-only"> {t('newTab')}</span></a>
           </div>
         </div>
-
-        <div className="mt-14 flex flex-col gap-1 text-small text-text-secondary md:flex-row md:gap-6">
-          <p>{settings.address.full}</p>
-          <p>{settings.hours}</p>
-        </div>
-        <p className="mt-3 text-caption text-text-secondary">
-          {t('copyright', {
-            year,
-            name: settings.legal.name,
-            inn: settings.legal.inn,
-            kpp: settings.legal.kpp,
-            ogrn: settings.legal.ogrn,
-          })}
-        </p>
+        <p className="border-t border-border pt-5 text-caption leading-relaxed text-text-secondary">{t('copyright', { year, name: settings.legal.name, inn: settings.legal.inn, kpp: settings.legal.kpp, ogrn: settings.legal.ogrn })}</p>
       </Container>
     </footer>
   );

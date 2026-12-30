@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ShoppingBagIcon } from '@/components/ui/DesignIcons';
+import { Package } from 'lucide-react';
 import { Link, usePathname } from '@/i18n/navigation';
 import { openCartDrawer } from '@/lib/cart-drawer';
 import { cn } from '@/lib/cn';
@@ -39,7 +39,7 @@ export function CartButton({ className }: { className?: string }) {
       aria-label={t('cartLabel', { count: visibleCount })}
       className={cn('relative inline-grid size-11 shrink-0 place-items-center rounded-full text-text transition-colors hover:text-accent', className)}
     >
-      <ShoppingBagIcon size={24} />
+      <Package aria-hidden size={19} />
       {visibleCount > 0 ? (
         <span
           aria-hidden
