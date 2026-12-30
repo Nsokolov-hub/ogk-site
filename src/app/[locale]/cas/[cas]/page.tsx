@@ -99,11 +99,11 @@ export default async function CasPage({ params }: Props) {
           lead={t('lead', { name: displayName, cas: page.cas, count: page.offers, brandsCount: page.brands.length, brands: textBrands })}
         />
 
-        <dl className="mt-10 grid gap-x-10 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+        <dl className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {facts.map((f) => (
-            <div key={f.label} className="min-w-0">
+            <div key={f.label} className="min-w-0 rounded-field border border-border bg-surface p-4">
               <dt className="text-small text-text-secondary">{f.label}</dt>
-              <dd className="mt-1 text-h4 font-medium tabular-nums text-text">{f.value}</dd>
+              <dd className="chem-wrap mt-1 text-body font-semibold tabular-nums text-text md:text-h4">{f.value}</dd>
             </div>
           ))}
         </dl>
@@ -114,7 +114,7 @@ export default async function CasPage({ params }: Props) {
           </p>
         ) : null}
 
-        <div className="mt-16 lg:mt-20">
+        <div className="mt-10 lg:mt-12">
           <SubstancePicker groups={groups.map((g) => ({ role: g.key, title: g.title, items: g.items }))} />
         </div>
 
@@ -128,7 +128,7 @@ export default async function CasPage({ params }: Props) {
         ) : null}
 
         {data.neighbours.length ? (
-          <section aria-labelledby="cas-neighbours" className="mt-20 lg:mt-28">
+          <section aria-labelledby="cas-neighbours" className="mt-12 lg:mt-16">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <h2 id="cas-neighbours" className="text-h3 font-medium text-text">
                 {t('neighbours')}
@@ -144,7 +144,7 @@ export default async function CasPage({ params }: Props) {
         ) : null}
 
         <RequestBlock
-          className="mt-20 lg:mt-28"
+          className="mt-12 lg:mt-16"
           title={t('requestTitle')}
           text={t('requestText')}
           docs={settings.docs}

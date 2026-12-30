@@ -27,7 +27,7 @@ export default async function UnsubscribeRoute({ params, searchParams }: Props) 
   return (
     <Container>
       <PageHeader breadcrumbs={breadcrumbs} title={t('h1')} lead={t('lead')} />
-      <div className="pb-20">
+      <div className="mt-7 max-w-[640px] rounded-block border border-border bg-surface p-5 md:p-7">
         <UnsubscribeForm token={typeof token === 'string' ? token : ''} />
       </div>
     </Container>

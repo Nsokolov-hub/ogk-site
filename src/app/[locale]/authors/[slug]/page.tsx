@@ -49,21 +49,21 @@ export default async function AuthorPage({ params, searchParams }: Props) {
       <Container>
         <PageHeader breadcrumbs={breadcrumbs} title={author.name} lead={author.role} />
         {author.bio?.length ? (
-          <div className="mt-8 flex max-w-[72ch] flex-col gap-4 text-body text-text md:text-lg">
+          <div className="mt-7 flex max-w-[72ch] flex-col gap-4 rounded-card border border-border bg-surface p-5 text-body text-text">
             {author.bio.map((p) => (
               <p key={p.slice(0, 32)}>{p}</p>
             ))}
           </div>
         ) : null}
 
-        <section aria-labelledby="author-articles" className="mt-16 lg:mt-20">
+        <section aria-labelledby="author-articles" className="mt-10 lg:mt-12">
           <h2 id="author-articles" className="text-h3 font-medium text-text">
             {t('authorPage.articles')}
           </h2>
-          <ul className="mt-6 flex flex-col gap-2">
+          <ul className="mt-5 grid gap-3 md:grid-cols-2">
             {list.map((a) => (
               <li key={a.slug}>
-                <Link href={`/articles/${a.slug}/`} className="group block rounded-block px-6 py-5 transition-colors hover:bg-surface md:px-8">
+                <Link href={`/articles/${a.slug}/`} className="group block h-full rounded-card border border-border bg-surface p-5 transition-colors hover:border-accent/40 hover:bg-surface-strong">
                   <span className="block text-h4 font-medium text-text transition-colors group-hover:text-accent">{a.h1}</span>
                   <span className="mt-1 block text-body text-text-secondary">{a.lead}</span>
                 </Link>

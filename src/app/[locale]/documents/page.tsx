@@ -33,7 +33,7 @@ export default async function DocumentsPage({ params, searchParams }: Props) {
   const tc = await getTranslations('catalog');
   const settings = await getSiteSettings(locale);
   const breadcrumbs: BreadcrumbItem[] = [{ label: tc('home'), href: '/' }, { label: page.h1 }];
-  const h2 = 'text-h3 font-medium text-text';
+  const h2 = 'text-h3 font-semibold text-text';
   const legal = [
     { title: t('documents.card'), href: settings.docs.card },
     { title: t('documents.privacy'), href: settings.docs.privacy },
@@ -46,8 +46,8 @@ export default async function DocumentsPage({ params, searchParams }: Props) {
       <Container>
         <PageHeader breadcrumbs={breadcrumbs} title={page.h1} lead={page.lead} size="h1" />
 
-        <div className="mt-16 flex flex-col gap-20 lg:mt-20 lg:gap-28">
-          <section aria-labelledby="docs-legal" className="grid gap-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-16">
+        <div className="mt-8 flex flex-col gap-12 lg:gap-16">
+          <section aria-labelledby="docs-legal" className="grid gap-5 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-8">
             <h2 id="docs-legal" className={h2}>
               {t('documents.legal')}
             </h2>
@@ -58,7 +58,7 @@ export default async function DocumentsPage({ params, searchParams }: Props) {
                     href={d.href}
                     target="_blank"
                     rel="noopener"
-                    className="flex items-center gap-4 rounded-field bg-surface px-5 py-4 text-body text-text transition-colors hover:bg-surface-strong hover:text-accent md:text-lg"
+                    className="flex min-h-14 items-center gap-3 rounded-field border border-border bg-surface px-4 py-3 text-body text-text transition-colors hover:border-accent/40 hover:bg-surface-strong hover:text-accent"
                   >
                     <FileText aria-hidden size={24} strokeWidth={1.5} className="shrink-0 text-accent" />
                     <span className="flex-1">{d.title}</span>
@@ -70,7 +70,7 @@ export default async function DocumentsPage({ params, searchParams }: Props) {
             </ul>
           </section>
 
-          <section aria-labelledby="docs-requisites" className="grid gap-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-16">
+          <section aria-labelledby="docs-requisites" className="grid gap-5 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-8">
             <div>
               <h2 id="docs-requisites" className={h2}>
                 {t('requisites.title')}
@@ -86,7 +86,7 @@ export default async function DocumentsPage({ params, searchParams }: Props) {
             </h2>
             <ul className="mt-8 grid gap-3 md:grid-cols-2 md:gap-4">
               {page.supplyDocs.map((d) => (
-                <li key={d.title} className="flex flex-col gap-4 rounded-block bg-surface p-6 md:p-8">
+                <li key={d.title} className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5">
                   <h3 className="text-h4 font-medium text-text">{d.title}</h3>
                   <p className="flex-1 text-body text-text-secondary">{d.text}</p>
                   <RequestDocButton

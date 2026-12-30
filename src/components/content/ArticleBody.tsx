@@ -4,12 +4,12 @@ import type { ArticleBlock } from '@/types/content';
 /** Тело статьи из блоков админки: заголовки с якорями, абзацы, списки, таблицы, примечания */
 export function ArticleBody({ blocks }: { blocks: ArticleBlock[] }) {
   return (
-    <div className="flex flex-col gap-5 text-body text-text md:text-lg">
+    <div className="flex min-w-0 flex-col gap-5 text-body leading-relaxed text-text md:text-lg">
       {blocks.map((b, i) => {
         switch (b.type) {
           case 'h2':
             return (
-              <h2 key={b.id} id={b.id} className="mt-8 scroll-mt-32 text-h3 font-medium text-text first:mt-0">
+              <h2 key={b.id} id={b.id} className="mt-7 scroll-mt-24 text-h3 font-semibold text-text first:mt-0">
                 {b.text}
               </h2>
             );
@@ -28,9 +28,9 @@ export function ArticleBody({ blocks }: { blocks: ArticleBlock[] }) {
             );
           case 'table':
             return (
-              <div key={i} className="my-2 overflow-x-auto rounded-field">
+              <div key={i} className="my-2 min-w-0 overflow-x-auto rounded-field border border-border bg-surface">
                 <table className="w-full min-w-[560px] border-collapse text-left text-body">
-                  <caption className="pb-3 text-left text-small text-text-secondary">{b.caption}</caption>
+                  <caption className="px-4 pb-3 pt-3 text-left text-small text-text-secondary">{b.caption}</caption>
                   <thead className="bg-surface-strong">
                     <tr>
                       {b.head.map((h, j) => (
@@ -42,7 +42,7 @@ export function ArticleBody({ blocks }: { blocks: ArticleBlock[] }) {
                   </thead>
                   <tbody>
                     {b.rows.map((row, r) => (
-                      <tr key={row.join('|')} className={r % 2 === 0 ? 'bg-surface' : undefined}>
+                      <tr key={row.join('|')} className={r % 2 === 0 ? 'bg-base' : undefined}>
                         {row.map((cell, j) =>
                           j === 0 ? (
                             <th key={j} scope="row" className="px-4 py-3 font-medium text-text">
@@ -62,7 +62,7 @@ export function ArticleBody({ blocks }: { blocks: ArticleBlock[] }) {
             );
           case 'note':
             return (
-              <p key={i} className="flex gap-3 rounded-field bg-surface p-5 text-body text-text">
+              <p key={i} className="flex gap-3 rounded-field border border-accent/30 bg-surface p-4 text-body text-text">
                 <Info aria-hidden size={22} strokeWidth={1.5} className="mt-0.5 shrink-0 text-accent" />
                 {b.text}
               </p>

@@ -39,11 +39,11 @@ export default async function SubstancesIndex({ params }: Props) {
       <Container>
         <PageHeader breadcrumbs={breadcrumbs} title={t('h1')} lead={t('lead')} />
 
-        <nav aria-label={t('letters')} className="mt-10">
+        <nav aria-label={t('letters')} className="mt-7">
           <ul className="flex flex-wrap gap-2">
             {Array.from(groups.keys()).map((l) => (
               <li key={l}>
-                <a href={`#letter-${l}`} className="inline-grid size-11 place-items-center rounded-full bg-surface-strong text-body font-medium text-text transition-colors hover:text-accent">
+                <a href={`#letter-${l}`} className="inline-grid size-11 place-items-center rounded-field border border-border bg-surface text-body font-semibold text-text transition-colors hover:border-accent/40 hover:text-accent">
                   {l}
                 </a>
               </li>
@@ -51,17 +51,17 @@ export default async function SubstancesIndex({ params }: Props) {
           </ul>
         </nav>
 
-        <div className="mt-12 columns-1 gap-10 sm:columns-2 lg:columns-3 2xl:columns-4">
+        <div className="mt-8 columns-1 gap-5 md:columns-2 lg:columns-3">
           {Array.from(groups.entries()).map(([letter, items]) => (
-            <section key={letter} id={`letter-${letter}`} aria-labelledby={`h-${letter}`} className="mb-10 break-inside-avoid scroll-mt-32">
+            <section key={letter} id={`letter-${letter}`} aria-labelledby={`h-${letter}`} className="mb-4 break-inside-avoid scroll-mt-28 rounded-card border border-border bg-surface p-5">
               <h2 id={`h-${letter}`} className="text-h3 font-medium text-accent">
                 {letter}
               </h2>
-              <ul className="mt-3 flex flex-col gap-1">
+              <ul className="mt-3 flex flex-col divide-y divide-border">
                 {items.map((s) => (
                   <li key={s.slug}>
-                    <Link href={`/substances/${s.slug}/`} className="group flex items-baseline justify-between gap-4 rounded-sm py-1.5 text-body text-text transition-colors hover:text-accent">
-                      <span>
+                    <Link href={`/substances/${s.slug}/`} className="group flex min-h-11 items-center justify-between gap-3 rounded-sm py-2 text-body text-text transition-colors hover:text-accent">
+                      <span className="chem-wrap min-w-0">
                         {s.name}
                       {locale === 'ru' ? <span className="text-small text-text-secondary group-hover:text-accent"> {s.nameEn}</span> : null}
                       </span>

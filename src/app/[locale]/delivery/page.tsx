@@ -42,11 +42,11 @@ export default async function DeliveryPage({ params, searchParams }: Props) {
         <PageHeader breadcrumbs={breadcrumbs} title={page.h1} lead={page.lead} size="h1" />
 
         {/* Оглавление-якоря: разделы длинной страницы условий */}
-        <nav aria-label={t('delivery.toc')} className="mt-10">
+        <nav aria-label={t('delivery.toc')} className="mt-7">
           <ul className="flex flex-wrap gap-2">
             {page.sections.map((s) => (
               <li key={s.id}>
-                <a href={`#${s.id}`} className="inline-flex h-10 items-center rounded-pill bg-surface-strong px-4 text-small text-text transition-colors hover:text-accent md:text-body">
+                <a href={`#${s.id}`} className="inline-flex min-h-11 items-center rounded-pill border border-border bg-surface px-4 text-small text-text transition-colors hover:border-accent/40 hover:text-accent">
                   {s.title}
                 </a>
               </li>
@@ -54,23 +54,23 @@ export default async function DeliveryPage({ params, searchParams }: Props) {
           </ul>
         </nav>
 
-        <div className="mt-16 flex flex-col gap-4 lg:mt-20">
+        <div className="mt-8 grid gap-3 md:grid-cols-2">
           {page.sections.map((s) => (
             <section
               key={s.id}
               id={s.id}
               aria-labelledby={`${s.id}-title`}
-              className="grid scroll-mt-32 gap-6 rounded-block bg-surface p-6 md:p-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-16"
+              className="min-w-0 scroll-mt-28 rounded-card border border-border bg-surface p-5"
             >
-              <h2 id={`${s.id}-title`} className="text-h3 font-medium text-text">
+              <h2 id={`${s.id}-title`} className="text-h4 font-semibold text-text">
                 {s.title}
               </h2>
-              <div className="flex flex-col gap-5">
-                {s.text ? <p className="text-body text-text md:text-lg">{s.text}</p> : null}
+              <div className="mt-3 flex min-w-0 flex-col gap-3">
+                {s.text ? <p className="text-body text-text-secondary">{s.text}</p> : null}
                 {s.items ? (
                   <ul className="flex flex-col gap-3">
                     {s.items.map((item) => (
-                      <li key={item} className="flex gap-3 text-body text-text md:text-lg">
+                      <li key={item} className="flex gap-3 text-body text-text-secondary">
                         <CircleCheck aria-hidden size={22} strokeWidth={1.5} className="mt-0.5 shrink-0 text-accent" />
                         {item}
                       </li>
@@ -91,7 +91,7 @@ export default async function DeliveryPage({ params, searchParams }: Props) {
           ))}
         </div>
 
-        <div className="mt-20 flex flex-col gap-20 lg:mt-28 lg:gap-28">
+        <div className="mt-12 flex flex-col gap-12 lg:gap-16">
           <FaqSection id="delivery-faq" title={t('faq')} items={page.faq} />
           <LinkChips id="delivery-links" title={t('related')} items={page.links} />
           <RequestBlock title={t('requestTitle')} text={t('requestText')} docs={settings.docs} formType="delivery_request" />

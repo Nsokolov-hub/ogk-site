@@ -33,13 +33,13 @@ export function CartDrawer() {
   return (
     <RD.Root open={open} onOpenChange={setOpen}>
       <RD.Portal>
-        <RD.Overlay className="fixed inset-0 z-[200] bg-base-deep/70 backdrop-blur-sm data-[state=open]:animate-fade-in" />
+        <RD.Overlay className="fixed inset-0 z-[200] bg-base-deep/70 data-[state=open]:animate-fade-in" />
         <RD.Content
-          className="glass-overlay fixed inset-y-0 right-0 z-[201] flex w-full max-w-[460px] flex-col text-text shadow-[0_24px_80px_rgb(0_0_0/0.5)] outline-none data-[state=open]:animate-drawer-in sm:rounded-l-block" // taste-skill-ignore: панель поверх страницы
+          className="fixed inset-y-0 right-0 z-[201] flex w-full max-w-[460px] flex-col border-l border-border bg-base text-text shadow-xl outline-none data-[state=open]:animate-drawer-in sm:rounded-l-block" // taste-skill-ignore: панель поверх страницы
         >
           <div className="flex items-start justify-between gap-4 px-5 pb-3 pt-5 md:px-7 md:pt-7">
             <div className="min-w-0">
-              <RD.Title className="text-h3 font-medium">{t('title')}</RD.Title>
+              <RD.Title className="text-h3 font-semibold">{t('title')}</RD.Title>
               <RD.Description className="mt-1 text-small text-text-secondary">
                 {hydrated && items.length ? t('summary', { items: items.length, packs }) : t('note')}
               </RD.Description>
@@ -59,7 +59,7 @@ export function CartDrawer() {
                   <DrawerItem key={item.key} item={item} onNavigate={close} />
                 ))}
               </ul>
-              <div className="bg-surface px-5 pb-6 pt-5 md:px-7">
+              <div className="border-t border-border bg-surface px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 md:px-7">
                 <p className="text-small text-text-secondary">{t('note')}</p>
                 <Button href="/rfq/" size="m" className="mt-4 w-full" onClick={close}>
                   {t('checkout')}
@@ -110,7 +110,7 @@ function DrawerItem({ item, onNavigate }: { item: RfqItem; onNavigate: () => voi
     .join(' · ');
 
   return (
-    <li className="rounded-card bg-surface p-4">
+    <li className="rounded-card border border-border bg-surface p-4">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           {item.free || !item.slug ? (

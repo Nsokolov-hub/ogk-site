@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
+import { ArrowUpRight } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { Locale } from '@/i18n/routing';
 import type { BreadcrumbItem } from '@/types/content';
@@ -36,36 +37,37 @@ export default async function BrandsPage({ params }: Props) {
       <Container>
         <PageHeader breadcrumbs={breadcrumbs} title={t('list.h1')} lead={t('list.lead')} size="h1" />
 
-        <ul className="mt-12 grid gap-3 sm:grid-cols-2 md:gap-4 lg:mt-16 lg:grid-cols-3 2xl:grid-cols-4">
+        <ul className="mt-8 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {sorted.map((b) => (
             <li key={b.slug}>
               <Link
                 href={`/brands/${b.slug}/`}
-                className="group flex h-full flex-col gap-5 rounded-block bg-surface p-5 transition-colors hover:bg-surface-strong md:p-6"
+                className="group flex h-full min-w-0 flex-col gap-3 rounded-card border border-border bg-surface p-5 transition-colors hover:border-accent/40 hover:bg-surface-strong"
               >
-                <span className="grid h-24 place-items-center rounded-field bg-base-deep px-6">
+                <span className="flex min-w-0 items-center justify-between gap-3">
+                  <span className="flex min-w-0 flex-col gap-1">
+                    {b.country ? <span className="text-caption font-medium text-accent">{b.country}</span> : null}
+                    <span className="chem-wrap text-h4 font-semibold text-text transition-colors group-hover:text-accent">{b.name}</span>
+                  </span>
                   {b.logo ? (
-                    <Image src={b.logo} alt="" width={212} height={172} unoptimized className="h-16 w-auto object-contain" />
-                  ) : (
-                    <span aria-hidden className="text-h3 font-medium text-text">
-                      {b.name}
+                    <span className="grid h-12 w-20 shrink-0 place-items-center rounded-sm bg-base-deep p-1.5">
+                      <Image src={b.logo} alt="" width={212} height={172} unoptimized className="max-h-9 w-full object-contain" />
                     </span>
+                  ) : (
+                    <ArrowUpRight aria-hidden size={18} strokeWidth={1.5} className="shrink-0 text-text-secondary transition-colors group-hover:text-accent" />
                   )}
                 </span>
-                <span className="flex flex-1 flex-col gap-2">
-                  <span className="text-h4 font-medium text-text transition-colors group-hover:text-accent">{b.name}</span>
-                  <span className="text-body text-text-secondary">{b.summary}</span>
-                  <span className="mt-auto pt-2 text-small text-text">
-                    {b.count ? t('list.count', { count: b.count }) : t('list.onRequest')}
-                    {b.country ? <span className="text-text-secondary"> · {b.country}</span> : null}
-                  </span>
+                <span className="chem-wrap flex-1 text-body text-text-secondary">{b.summary}</span>
+                <span className="mt-auto flex items-center justify-between gap-2 pt-1 text-small text-text-secondary">
+                  {b.count ? t('list.count', { count: b.count }) : t('list.onRequest')}
+                  {b.logo ? <ArrowUpRight aria-hidden size={16} strokeWidth={1.5} className="shrink-0 transition-colors group-hover:text-accent" /> : null}
                 </span>
               </Link>
             </li>
           ))}
         </ul>
 
-        <RequestBlock className="mt-20 lg:mt-28" title={t('list.requestTitle')} text={t('list.requestText')} docs={settings.docs} formType="brands_request" />
+        <RequestBlock className="mt-12" title={t('list.requestTitle')} text={t('list.requestText')} docs={settings.docs} formType="brands_request" />
       </Container>
     </>
   );

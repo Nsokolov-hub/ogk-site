@@ -55,7 +55,7 @@ export default async function SolutionPage({ params, searchParams }: Props) {
   ];
   const ld: Record<string, unknown>[] = [breadcrumbsLd(breadcrumbs, SITE_URL, locale, path)];
   if (s.faq?.length) ld.push(faqLd(s.faq));
-  const h2 = 'text-h2 font-medium text-text';
+  const h2 = 'text-h3 font-semibold text-text';
 
   return (
     <>
@@ -63,22 +63,22 @@ export default async function SolutionPage({ params, searchParams }: Props) {
       <Container>
         <PageHeader breadcrumbs={breadcrumbs} title={s.h1} lead={s.intro} size="h1">
           <div className="mt-8 flex flex-wrap gap-3">
-            <Button href="/rfq/#bulk" size="m" iconStart={<ListPlus aria-hidden size={20} strokeWidth={1.5} />}>
+            <Button href="/rfq/#bulk" size="m" className="max-w-full" iconStart={<ListPlus aria-hidden size={20} strokeWidth={1.5} />}>
               {t('page.ctaList')}
             </Button>
-            <Button href="#request" variant="secondary" size="m">
+            <Button href="#request" variant="secondary" size="m" className="max-w-full">
               {t('page.ctaAsk')}
             </Button>
           </div>
         </PageHeader>
 
-        <section aria-labelledby="sol-tasks" className="mt-14 lg:mt-20">
+        <section aria-labelledby="sol-tasks" className="mt-10 lg:mt-12">
           <h2 id="sol-tasks" className="text-h3 font-medium text-text">
             {t('page.tasks')}
           </h2>
           <ul className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {s.tasks.map((task) => (
-              <li key={task} className="flex gap-3 rounded-card bg-surface p-5 text-body text-text">
+              <li key={task} className="flex gap-3 rounded-card border border-border bg-surface p-5 text-body text-text">
                 <CircleCheck aria-hidden size={22} strokeWidth={1.5} className="mt-0.5 shrink-0 text-accent" />
                 {task}
               </li>
@@ -86,19 +86,19 @@ export default async function SolutionPage({ params, searchParams }: Props) {
           </ul>
         </section>
 
-        <section aria-labelledby="sol-groups" className="mt-20 lg:mt-28">
+        <section aria-labelledby="sol-groups" className="mt-12 lg:mt-16">
           <h2 id="sol-groups" className={h2}>
             {t('page.groups')}
           </h2>
-          <ul className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <ul className="mt-5 grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {s.groups.map((g, i) => (
-              <li key={g.title} className="flex flex-col rounded-block bg-surface p-6 md:p-8">
+              <li key={g.title} className="flex min-w-0 flex-col rounded-card border border-border bg-surface p-5">
                 <h3 className="text-h3 font-medium text-text">{g.title}</h3>
                 <p className="mt-3 text-body text-text-secondary">{g.text}</p>
                 <ul className="mt-5 flex flex-wrap gap-2">
                   {g.links.map((l) => (
-                    <li key={l.href}>
-                      <Chip label={l.label} href={l.href} />
+                    <li key={l.href} className="min-w-0 max-w-full">
+                      <Chip label={l.label} href={l.href} className="h-auto min-h-9 max-w-full whitespace-normal break-words py-2" />
                     </li>
                   ))}
                 </ul>
@@ -109,7 +109,7 @@ export default async function SolutionPage({ params, searchParams }: Props) {
         </section>
 
         {products.length ? (
-          <section aria-labelledby="sol-featured" className="mt-20 lg:mt-28">
+          <section aria-labelledby="sol-featured" className="mt-12 lg:mt-16">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <h2 id="sol-featured" className={h2}>
                 {t('page.featured')}
@@ -119,7 +119,7 @@ export default async function SolutionPage({ params, searchParams }: Props) {
                 <ArrowRight aria-hidden size={18} strokeWidth={1.5} />
               </Link>
             </div>
-            <ul className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-5 lg:grid-cols-4">
+            <ul className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-5 lg:grid-cols-4">
               {products.map((p) => (
                 <li key={p.id}>
                   <ProductCard product={p} place="list" />
@@ -130,7 +130,7 @@ export default async function SolutionPage({ params, searchParams }: Props) {
         ) : null}
 
         {services.length ? (
-          <section aria-labelledby="sol-services" className="mt-20 lg:mt-28">
+          <section aria-labelledby="sol-services" className="mt-12 lg:mt-16">
             <h2 id="sol-services" className={h2}>
               {t('page.services')}
             </h2>
@@ -139,7 +139,7 @@ export default async function SolutionPage({ params, searchParams }: Props) {
                 <li key={x.slug}>
                   <Link
                     href={`/services/${x.slug}/`}
-                    className="group grid gap-2 rounded-block bg-surface px-6 py-6 transition-colors hover:bg-surface-strong md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)_auto] md:items-center md:gap-10 md:px-10 md:py-8"
+                    className="group grid gap-3 rounded-card border border-border bg-surface p-5 transition-colors hover:border-accent/40 hover:bg-surface-strong md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)_auto] md:items-center md:gap-5"
                   >
                     <h3 className="text-h3 font-medium text-text transition-colors group-hover:text-accent">{x.h1}</h3>
                     <p className="text-body text-text-secondary md:text-lg">{x.summary}</p>
@@ -152,14 +152,14 @@ export default async function SolutionPage({ params, searchParams }: Props) {
         ) : null}
 
         {articles.length ? (
-          <section aria-labelledby="sol-articles" className="mt-20 lg:mt-28">
+          <section aria-labelledby="sol-articles" className="mt-12 lg:mt-16">
             <h2 id="sol-articles" className={h2}>
               {t('page.articles')}
             </h2>
-            <ul className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <ul className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {articles.map((a) => (
                 <li key={a.slug}>
-                  <Link href={`/articles/${a.slug}/`} className="group flex h-full flex-col gap-3 rounded-block bg-surface p-6 transition-colors hover:bg-surface-strong md:p-8">
+                  <Link href={`/articles/${a.slug}/`} className="group flex h-full flex-col gap-3 rounded-card border border-border bg-surface p-5 transition-colors hover:border-accent/40 hover:bg-surface-strong">
                     <h3 className="text-h4 font-medium text-text transition-colors group-hover:text-accent">{a.h1}</h3>
                     <p className="line-clamp-3 text-body text-text-secondary">{a.lead}</p>
                     <p className="mt-auto pt-2 text-small text-text-secondary">{t('page.readingTime', { minutes: a.readingMinutes })}</p>
@@ -170,10 +170,10 @@ export default async function SolutionPage({ params, searchParams }: Props) {
           </section>
         ) : null}
 
-        {s.faq?.length ? <FaqSection id="sol-faq" title={t('page.faq')} items={s.faq} className="mt-20 lg:mt-28" /> : null}
+        {s.faq?.length ? <FaqSection id="sol-faq" title={t('page.faq')} items={s.faq} className="mt-12 lg:mt-16" /> : null}
 
         <RequestBlock
-          className="mt-20 lg:mt-28"
+          className="mt-12 lg:mt-16"
           title={t('page.requestTitle')}
           text={t('page.requestText')}
           docs={settings.docs}

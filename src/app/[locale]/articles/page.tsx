@@ -37,14 +37,14 @@ export default async function ArticlesPage({ params }: Props) {
         <PageHeader breadcrumbs={breadcrumbs} title={t('list.h1')} lead={t('list.lead')} size="h1" />
 
         {first ? (
-          <article className="group relative mt-12 grid gap-6 rounded-block bg-surface p-6 transition-colors hover:bg-surface-strong md:p-10 lg:mt-16 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:gap-16 lg:p-14">
+          <article className="group relative mt-8 grid gap-5 rounded-block border border-border bg-surface p-5 transition-colors hover:border-accent/40 hover:bg-surface-strong md:p-7 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
             <div>
-              <h2 className="text-h2 font-medium text-text">
+              <h2 className="text-h3 font-semibold text-text">
                 <Link href={`/articles/${first.slug}/`} className="transition-colors after:absolute after:inset-0 after:rounded-[inherit] group-hover:text-accent">
                   {first.h1}
                 </Link>
               </h2>
-              <p className="mt-5 max-w-[60ch] text-lead text-text">{first.lead}</p>
+              <p className="mt-3 max-w-[60ch] text-body text-text-secondary">{first.lead}</p>
             </div>
             <div className="flex flex-col justify-end gap-2 text-small text-text-secondary lg:items-end lg:text-right">
               <p>
@@ -59,11 +59,11 @@ export default async function ArticlesPage({ params }: Props) {
           </article>
         ) : null}
 
-        <ul className="mt-4 grid gap-4 md:mt-6 md:grid-cols-2 md:gap-6">
+        <ul className="mt-3 grid gap-3 md:grid-cols-2">
           {rest.map((a) => (
             <li key={a.slug}>
-              <article className="group relative flex h-full flex-col gap-4 rounded-block p-6 transition-colors hover:bg-surface md:p-8">
-                <h2 className="text-h3 font-medium text-text">
+              <article className="group relative flex h-full min-w-0 flex-col gap-3 rounded-card border border-border bg-surface p-5 transition-colors hover:border-accent/40 hover:bg-surface-strong">
+                <h2 className="text-h4 font-semibold text-text">
                   <Link href={`/articles/${a.slug}/`} className="transition-colors after:absolute after:inset-0 after:rounded-[inherit] group-hover:text-accent">
                     {a.h1}
                   </Link>

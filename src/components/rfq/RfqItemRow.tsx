@@ -43,8 +43,8 @@ export function RfqItemRow({ item }: { item: RfqItem }) {
   };
 
   return (
-    <li className="rounded-block bg-surface p-4 md:p-6">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:gap-8">
+    <li className="min-w-0 rounded-card border border-border bg-surface p-4 md:p-5">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
         <div className="min-w-0">
           {item.free ? (
             <div className="grid gap-3 sm:grid-cols-2">
@@ -61,15 +61,15 @@ export function RfqItemRow({ item }: { item: RfqItem }) {
             </div>
           ) : (
             <>
-              <Link href={`/product/${item.slug}/`} className="chem-wrap line-clamp-2 text-body font-medium text-text transition-colors hover:text-accent md:text-lg" title={item.name}>
+              <Link href={`/product/${item.slug}/`} className="chem-wrap text-body font-semibold text-text transition-colors hover:text-accent" title={item.name}>
                 {item.name}
               </Link>
               <p className="mt-1 flex flex-wrap gap-x-4 text-small text-text-secondary">
                 <span>{item.brand}</span>
-                <span className="tabular-nums">
+                <span className="font-mono tabular-nums">
                   {tp('catalogNumber')} {item.catalogNumber}
                 </span>
-                {item.cas ? <span className="tabular-nums">CAS {item.cas}</span> : null}
+                {item.cas ? <span className="font-mono tabular-nums">CAS {item.cas}</span> : null}
               </p>
             </>
           )}
@@ -84,7 +84,7 @@ export function RfqItemRow({ item }: { item: RfqItem }) {
         </button>
       </div>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1.4fr)] lg:items-end lg:gap-6">
+      <div className="mt-4 grid min-w-0 gap-3 border-t border-border pt-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
         {item.free ? (
           <Input label={tp('packaging')} value={item.packagingLabel ?? ''} onChange={(e) => updateFree(item.key, { packagingLabel: e.target.value })} />
         ) : packOptions.length > 1 ? (
@@ -119,7 +119,7 @@ export function RfqItemRow({ item }: { item: RfqItem }) {
           options={analogueOptions}
           value={item.analogue}
           onChange={(e) => setAnalogue(item.key, e.target.value as Analogue)}
-          className="sm:col-span-2 lg:col-span-1"
+          className="min-w-0 sm:col-span-2"
         />
       </div>
 
@@ -147,7 +147,7 @@ export function RfqItemRow({ item }: { item: RfqItem }) {
         </div>
       ) : null}
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         {showComment ? (
           <Input
             label={t('comment')}
@@ -160,7 +160,7 @@ export function RfqItemRow({ item }: { item: RfqItem }) {
           <button
             type="button"
             onClick={() => setShowComment(true)}
-            className="inline-flex h-10 items-center gap-2 rounded-pill px-3 text-small font-medium text-accent transition-colors hover:bg-surface-strong"
+            className="inline-flex h-11 items-center gap-2 rounded-pill px-3 text-small font-medium text-accent transition-colors hover:bg-surface-strong"
           >
             <MessageSquarePlus aria-hidden size={18} strokeWidth={1.5} />
             {t('addComment')}
@@ -169,7 +169,7 @@ export function RfqItemRow({ item }: { item: RfqItem }) {
         <button
           type="button"
           onClick={() => remove(item.key)}
-          className="inline-flex h-10 items-center gap-2 rounded-pill px-3 text-small font-medium text-text-secondary transition-colors hover:bg-surface-strong hover:text-error lg:hidden"
+          className="inline-flex h-11 items-center gap-2 rounded-pill px-3 text-small font-medium text-text-secondary transition-colors hover:bg-surface-strong hover:text-error lg:hidden"
         >
           <Trash2 aria-hidden size={18} strokeWidth={1.5} />
           {t('removeShort')}

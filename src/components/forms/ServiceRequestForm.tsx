@@ -181,7 +181,7 @@ export function ServiceRequestForm({
     <form noValidate onSubmit={(event) => {
       track('form_attempt', { form_type: 'service' });
       void handleSubmit(onSubmit, () => track('form_error', { form_type: 'service', reason: 'validation' }))(event);
-    }} onFocusCapture={onFocusCapture} className="relative flex flex-col gap-5" aria-busy={isSubmitting}>
+    }} onFocusCapture={onFocusCapture} className="relative flex min-w-0 flex-col gap-4" aria-busy={isSubmitting}>
       <p className="text-small text-text-secondary">{tf('requiredHint')}</p>
 
       {has('route') ? (
@@ -245,8 +245,8 @@ export function ServiceRequestForm({
 
       {has('permit') ? <Checkbox label={t('permitLabel')} {...register('permit')} /> : null}
 
-      <fieldset className="mt-2 flex flex-col gap-4">
-        <legend className="mb-3 text-body font-medium text-text">{t('contacts')}</legend>
+      <fieldset className="mt-2 flex min-w-0 flex-col gap-4 rounded-card border border-border bg-base p-4">
+        <legend className="px-2 text-body font-semibold text-text">{t('contacts')}</legend>
         <div className="grid gap-4 md:grid-cols-2">
           <Input label={tf('fullName')} autoComplete="name" error={err(errors.name?.message)} {...register('name')} />
           <Input label={tf('company')} autoComplete="organization" error={err(errors.company?.message)} {...register('company')} />
@@ -303,7 +303,7 @@ export function ServiceRequestForm({
 
       {status?.kind === 'error' ? <FormStatus kind="error" title={tf('errorTitle')}>{tf(status.key)}</FormStatus> : null}
 
-      <Button type="submit" size="l" aria-disabled={isSubmitting || undefined} className="mt-2">
+      <Button type="submit" size="l" disabled={isSubmitting} aria-disabled={isSubmitting || undefined} className="mt-1 whitespace-normal">
         {isSubmitting ? tf('sending') : t('submit')}
       </Button>
       <p className="text-small text-text-secondary">{t('note')}</p>

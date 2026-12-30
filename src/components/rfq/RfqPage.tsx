@@ -61,7 +61,7 @@ export function RfqPage({ docs }: { docs: SiteSettings['docs'] }) {
   const items = useRfqStore((s) => s.items);
   const hydrated = useRfqStore((s) => s.hydrated);
   const { addFree, setAllAnalogue, clear } = useRfqStore.getState();
-  const [showBulk, setShowBulk] = useState(false);
+  const [showBulk, setShowBulk] = useState(true);
 
   // /rfq/#bulk (из панели корзины и пустой выдачи) сразу открывает загрузку списка
   useEffect(() => {
@@ -165,12 +165,12 @@ export function RfqPage({ docs }: { docs: SiteSettings['docs'] }) {
   // Страница «Спасибо» (RFQ-05): номер, состав, срок ответа
   if (done) {
     return (
-      <section aria-labelledby="rfq-done" className="mt-10 rounded-block bg-surface p-6 md:p-10 lg:p-14">
+      <section aria-labelledby="rfq-done" className="mt-8 rounded-block border border-accent/40 bg-surface p-5 md:p-8">
         <CircleCheck aria-hidden size={48} strokeWidth={1.25} className="text-accent" />
         <h2 id="rfq-done" className="mt-6 text-h2 font-medium text-text">
           {t('done.title', { number: done.number })}
         </h2>
-        <p className="mt-4 max-w-[60ch] text-lead text-text">{t('done.text')}</p>
+        <p className="mt-3 max-w-[60ch] text-lead text-text-secondary">{t('done.text')}</p>
         {done.fileName ? <p className="mt-4 text-body text-text">{t('done.file', { name: done.fileName })}</p> : null}
         <h3 className="mt-10 text-h4 font-medium text-text">{t('done.items', { count: done.items.length })}</h3>
         <ol className="mt-4 flex max-w-[880px] flex-col gap-2">
@@ -188,7 +188,7 @@ export function RfqPage({ docs }: { docs: SiteSettings['docs'] }) {
             </li>
           ))}
         </ol>
-        <div className="mt-10 flex flex-wrap gap-3">
+        <div className="mt-7 flex flex-wrap gap-3">
           <Button href="/catalog/" size="m">
             {t('done.catalog')}
           </Button>
@@ -201,125 +201,116 @@ export function RfqPage({ docs }: { docs: SiteSettings['docs'] }) {
   }
 
   if (!hydrated) {
-    return <div aria-hidden className="mt-10 h-64 animate-pulse rounded-block bg-surface" /* taste-skill-ignore: скелетон на долю секунды, пока корзина восстанавливается */ />;
+    return <div aria-hidden className="mt-8 h-64 animate-pulse rounded-block border border-border bg-surface" /* taste-skill-ignore: скелетон на долю секунды, пока корзина восстанавливается */ />;
   }
 
   return (
-    <div className="mt-10 flex flex-col gap-10 lg:gap-14">
-      <RepeatRequest />
-      {/* Действия над списком */}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button
-          variant={showBulk ? 'primary' : 'secondary'}
-          size="m"
-          aria-expanded={showBulk}
-          aria-controls="rfq-bulk"
-          onClick={() => setShowBulk((v) => !v)}
-          iconStart={<ListPlus aria-hidden size={20} strokeWidth={1.5} />}
-        >
-          {t('actions.bulk')}
-        </Button>
-        <Button variant="secondary" size="m" onClick={() => addFree({ name: '' })} iconStart={<Plus aria-hidden size={20} strokeWidth={1.5} />}>
-          {t('actions.free')}
-        </Button>
+    <div className="mt-8 grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-6">
+      <div className="flex min-w-0 flex-col gap-4">
+        <RepeatRequest />
         {items.length ? (
-          <Button href="#rfq-form" variant="ghost" size="m" className="ml-auto hidden md:inline-flex">
-            {t('actions.toForm')}
+          <section aria-labelledby="rfq-items" className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface p-4">
+              <h2 id="rfq-items" className="text-h4 font-semibold text-text">
+                {t('items', { count: items.length })}
+              </h2>
+              <Checkbox label={t('allAnalogues')} checked={allAnalogues} onChange={(e) => setAllAnalogue(e.target.checked ? 'allowed' : 'none')} />
+            </div>
+            <ul className="mt-3 flex flex-col gap-3">
+              {items.map((item) => (
+                <RfqItemRow key={item.key} item={item} />
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <section aria-labelledby="rfq-empty" className="min-w-0 rounded-card border border-border bg-surface p-5">
+            <h2 id="rfq-empty" className="text-h4 font-semibold text-text">
+              {t('empty.title')}
+            </h2>
+            <p className="mt-2 text-small text-text-secondary">{t('empty.text')}</p>
+            <SearchBox size="lg" place="rfq" requestHref="#rfq-form" className="mt-4" />
+            <Link href="/catalog/" className="mt-3 inline-flex min-h-11 items-center gap-2 text-body font-semibold text-accent hover:underline">
+              {t('empty.catalog')}
+            </Link>
+          </section>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant={showBulk ? 'secondary' : 'menu'}
+            size="s"
+            className="min-h-11 whitespace-normal"
+            aria-expanded={showBulk}
+            aria-controls="rfq-bulk"
+            onClick={() => setShowBulk((v) => !v)}
+            iconStart={<ListPlus aria-hidden size={18} strokeWidth={1.5} />}
+          >
+            {t('actions.bulk')}
           </Button>
-        ) : null}
+          <Button variant="secondary" size="s" className="min-h-11 whitespace-normal" onClick={() => addFree({ name: '' })} iconStart={<Plus aria-hidden size={18} strokeWidth={1.5} />}>
+            {t('actions.free')}
+          </Button>
+          {items.length ? (
+            <Button href="#rfq-form" variant="ghost" size="s" className="ml-auto min-h-11">
+              {t('actions.toForm')}
+            </Button>
+          ) : null}
+        </div>
+
+        <div id="rfq-bulk" className="min-w-0 scroll-mt-24" hidden={!showBulk}>
+          {showBulk ? <BulkAdd onAttach={(f) => {
+            setFile(f);
+            const problem = checkAttachment(f);
+            setFileError(problem ? te(problem) : undefined);
+          }} /> : null}
+        </div>
       </div>
 
-      {showBulk ? (
-        <div id="rfq-bulk" className="scroll-mt-28">
-          <BulkAdd onAttach={(f) => { setFile(f); setFileError(undefined); }} />
-        </div>
-      ) : null}
-
-      {items.length ? (
-        <section aria-labelledby="rfq-items">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <h2 id="rfq-items" className="text-h3 font-medium text-text">
-              {t('items', { count: items.length })}
-            </h2>
-            <Checkbox label={t('allAnalogues')} checked={allAnalogues} onChange={(e) => setAllAnalogue(e.target.checked ? 'allowed' : 'none')} />
-          </div>
-          <ul className="mt-6 flex flex-col gap-3">
-            {items.map((item) => (
-              <RfqItemRow key={item.key} item={item} />
-            ))}
-          </ul>
-        </section>
-      ) : (
-        <section aria-labelledby="rfq-empty" className="rounded-block bg-surface p-6 md:p-10">
-          <h2 id="rfq-empty" className="text-h3 font-medium text-text">
-            {t('empty.title')}
+      {/* Форма оформления расположена рядом со списком, на телефоне — вслед за позициями. */}
+      <section id="rfq-form" aria-labelledby="rfq-form-title" className="min-w-0 scroll-mt-24 rounded-block border border-border bg-surface p-5 md:p-6">
+        <div>
+          <h2 id="rfq-form-title" className="text-h4 font-semibold text-text">
+            {t('form.title')}
           </h2>
-          <p className="mt-3 max-w-[60ch] text-body text-text-secondary md:text-lg">{t('empty.text')}</p>
-          <SearchBox size="lg" place="rfq" requestHref="#rfq-form" className="mt-6 max-w-[720px]" />
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Button href="/catalog/" size="m">
-              {t('empty.catalog')}
-            </Button>
-            <Button variant="secondary" size="m" onClick={() => setShowBulk(true)}>
-              {t('actions.bulk')}
-            </Button>
-          </div>
-        </section>
-      )}
+          <p className="mt-2 text-small text-text-secondary">{t('form.text')}</p>
+          {items.length ? (
+            <p className="mt-3 rounded-field border border-accent/30 bg-accent/5 px-3 py-2 text-small font-semibold text-accent">{t('form.summary', { count: items.length })}</p>
+          ) : null}
+        </div>
 
-      {/* Форма отправки (RFQ-03) */}
-      <section id="rfq-form" aria-labelledby="rfq-form-title" className="scroll-mt-28 rounded-block bg-surface p-6 md:p-10 lg:p-14">
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-16">
-          <div>
-            <h2 id="rfq-form-title" className="text-h3 font-medium text-text">
-              {t('form.title')}
-            </h2>
-            <p className="mt-4 text-body text-text-secondary md:text-lg">{t('form.text')}</p>
-            {items.length ? (
-              <p className="mt-6 text-body text-text">{t('form.summary', { count: items.length })}</p>
-            ) : null}
-          </div>
-
-          <form noValidate onSubmit={(event) => {
-            track('form_attempt', { form_type: 'rfq' });
-            void handleSubmit(onSubmit, () => track('form_error', { form_type: 'rfq', reason: 'validation' }))(event);
-          }} onFocusCapture={onFocusCapture} className="relative flex flex-col gap-5" aria-busy={isSubmitting}>
-            <p className="text-small text-text-secondary">{tf('requiredHint')}</p>
-            <p className="text-small text-text-secondary">{tf('quickHint')}</p>
-            <div className="grid gap-4 md:grid-cols-2">
-              <Input label={tf('name')} autoComplete="name" error={err(errors.name?.message)} {...register('name')} />
-              <Input label={tf('companyShort')} autoComplete="organization" error={err(errors.company?.message)} {...register('company')} />
-              <Controller
-                control={control}
-                name="phone"
-                render={({ field }) => (
-                  <PhoneInput
-                    label={tf('phone')}
-                    placeholder={tf('phonePlaceholder')}
-                    error={err(errors.phone?.message)}
-                    name={field.name}
-                    value={field.value}
-                    onChange={field.onChange}
-                    onBlur={field.onBlur}
-                    ref={field.ref}
-                  />
-                )}
+        <form noValidate onSubmit={(event) => {
+          track('form_attempt', { form_type: 'rfq' });
+          void handleSubmit(onSubmit, () => track('form_error', { form_type: 'rfq', reason: 'validation' }))(event);
+        }} onFocusCapture={onFocusCapture} className="relative mt-5 flex min-w-0 flex-col gap-4" aria-busy={isSubmitting}>
+          <p className="text-small text-text-secondary">{tf('quickHint')}</p>
+          <p className="text-caption text-text-secondary">{tf('requiredHint')}</p>
+          <Input
+            label={tf('email')}
+            required
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            placeholder={tf('emailPlaceholder')}
+            error={err(errors.email?.message)}
+            {...register('email')}
+          />
+          <Controller
+            control={control}
+            name="phone"
+            render={({ field }) => (
+              <PhoneInput
+                label={tf('phone')}
+                placeholder={tf('phonePlaceholder')}
+                error={err(errors.phone?.message)}
+                name={field.name}
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                ref={field.ref}
               />
-              <Input
-                label={tf('email')}
-                required
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                placeholder={tf('emailPlaceholder')}
-                error={err(errors.email?.message)}
-                {...register('email')}
-              />
-              <Input label={t('form.inn')} inputMode="numeric" autoComplete="off" hint={t('form.innHint')} error={err(errors.inn?.message)} {...register('inn')} />
-              <Input label={t('form.city')} autoComplete="address-level2" {...register('city')} />
-              <Input label={t('form.date')} type="date" {...register('date')} />
-            </div>
-            <Textarea label={t('form.comment')} rows={3} placeholder={t('form.commentPlaceholder')} {...register('comment')} />
+            )}
+          />
+          <div className="min-w-0 rounded-field border border-border bg-base p-3">
             <FileInput
               label={t('form.attach')}
               hint={tf('attachHint')}
@@ -338,25 +329,35 @@ export function RfqPage({ docs }: { docs: SiteSettings['docs'] }) {
                 setFile(f);
               }}
             />
+          </div>
+          <div className="grid min-w-0 gap-3 border-t border-border pt-4 sm:grid-cols-2">
+            <Input label={tf('name')} autoComplete="name" error={err(errors.name?.message)} {...register('name')} />
+            <Input label={tf('companyShort')} autoComplete="organization" error={err(errors.company?.message)} {...register('company')} />
+            <Input label={t('form.inn')} inputMode="numeric" autoComplete="off" hint={t('form.innHint')} error={err(errors.inn?.message)} {...register('inn')} />
+            <Input label={t('form.city')} autoComplete="address-level2" {...register('city')} />
+            <Input label={t('form.date')} type="date" className="min-w-0 sm:col-span-2" {...register('date')} />
+          </div>
+          <Textarea label={t('form.comment')} rows={3} placeholder={t('form.commentPlaceholder')} {...register('comment')} />
+          <div className="flex min-w-0 flex-col gap-3 border-t border-border pt-4">
             <ConsentCheckbox kind="personalData" docs={docs} error={err(errors.consent?.message)} {...register('consent')} />
             <Checkbox label={tf('consentMarketing')} {...register('marketing')} />
-            <Honeypot {...register('website')} />
+          </div>
+          <Honeypot {...register('website')} />
 
-            {!items.length && !file ? <p className="text-small text-warning">{t('form.noItems')}</p> : null}
-            {freeInvalid ? <p className="text-small text-warning">{t('form.freeInvalid')}</p> : null}
-            {failed ? <FormStatus kind="error" title={tf('errorTitle')}>{tf(failed)}</FormStatus> : null}
+          {!items.length && !file ? <p className="text-small text-warning">{t('form.noItems')}</p> : null}
+          {freeInvalid ? <p className="text-small text-warning">{t('form.freeInvalid')}</p> : null}
+          {failed ? <FormStatus kind="error" title={tf('errorTitle')}>{tf(failed)}</FormStatus> : null}
 
-            <Button type="submit" size="l" aria-disabled={isSubmitting || (!items.length && !file) || !!fileError || freeInvalid || undefined} className="mt-2">
-              {isSubmitting ? tf('sending') : t('form.submit')}
-            </Button>
-            <p className="text-small text-text-secondary">
-              {t('form.note')}{' '}
-              <Link href="/delivery/" className="text-accent underline-offset-2 hover:underline">
-                {t('form.terms')}
-              </Link>
-            </p>
-          </form>
-        </div>
+          <Button type="submit" size="l" disabled={isSubmitting} aria-disabled={isSubmitting || (!items.length && !file) || !!fileError || freeInvalid || undefined} className="mt-1 whitespace-normal">
+            {isSubmitting ? tf('sending') : t('form.submit')}
+          </Button>
+          <p className="text-small text-text-secondary">
+            {t('form.note')}{' '}
+            <Link href="/delivery/" className="text-accent underline-offset-2 hover:underline">
+              {t('form.terms')}
+            </Link>
+          </p>
+        </form>
       </section>
     </div>
   );

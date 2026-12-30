@@ -72,13 +72,13 @@ export default async function ArticlePage({ params, searchParams }: Props) {
           }),
         ]}
       />
-      <Container className="pt-24 lg:pt-[150px]">
+      <Container className="pt-24 lg:pt-28">
         <Breadcrumbs items={breadcrumbs} />
 
-        <header className="mt-8 max-w-[960px]">
-          <h1 className="text-h1 font-medium text-text">{a.h1}</h1>
-          <p className="mt-5 max-w-[68ch] text-lead text-text">{a.lead}</p>
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-small text-text-secondary">
+        <header className="mt-4 max-w-[880px]">
+          <h1 className="text-h1 font-semibold text-text">{a.h1}</h1>
+          <p className="mt-3 max-w-[68ch] text-lead text-text-secondary">{a.lead}</p>
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-border py-3 text-small text-text-secondary">
             {author ? (
               <p>
                 {t('author')}:{' '}
@@ -105,14 +105,14 @@ export default async function ArticlePage({ params, searchParams }: Props) {
           </div>
         </header>
 
-        <div className="mt-14 grid gap-12 lg:mt-20 lg:grid-cols-[minmax(0,3fr)_minmax(0,8fr)] lg:gap-16 2xl:grid-cols-[minmax(0,3fr)_minmax(0,7fr)_minmax(0,2fr)]">
+        <div className="mt-8 grid gap-7 lg:grid-cols-[minmax(0,3fr)_minmax(0,8fr)] lg:gap-10">
           {/* Оглавление: на десктопе прилипает слева */}
-          <nav aria-label={t('toc')} className="lg:sticky lg:top-28 lg:self-start">
+          <nav aria-label={t('toc')} className="rounded-card border border-border bg-surface p-4 lg:sticky lg:top-24 lg:self-start">
             <p className="text-body font-medium text-text">{t('toc')}</p>
-            <ol className="mt-4 flex flex-col gap-1 border-l-0">
+            <ol className="mt-3 flex flex-col gap-1">
               {toc.map((h) => (
                 <li key={h.id}>
-                  <a href={`#${h.id}`} className="block rounded-sm py-1.5 text-body text-text-secondary transition-colors hover:text-accent">
+                  <a href={`#${h.id}`} className="block rounded-sm px-2 py-2 text-small text-text-secondary transition-colors hover:bg-surface-strong hover:text-accent">
                     {h.text}
                   </a>
                 </li>
@@ -126,7 +126,7 @@ export default async function ArticlePage({ params, searchParams }: Props) {
             <LinkChips id="article-links" title={t('links')} items={a.links} className="mt-16" />
 
             {/* Спокойный CTA в конце статьи */}
-            <aside aria-labelledby="article-cta" className="mt-16 rounded-block bg-surface p-6 md:p-10">
+            <aside aria-labelledby="article-cta" className="mt-10 rounded-block border border-border bg-surface p-5 md:p-7">
               <h2 id="article-cta" className="text-h3 font-medium text-text">
                 {a.cta.title}
               </h2>
@@ -159,14 +159,14 @@ export default async function ArticlePage({ params, searchParams }: Props) {
         </div>
 
         {more.length ? (
-          <section aria-labelledby="more-articles" className="mt-20 lg:mt-28">
+          <section aria-labelledby="more-articles" className="mt-12 lg:mt-16">
             <h2 id="more-articles" className="text-h3 font-medium text-text">
               {t('more')}
             </h2>
             <ul className="mt-6 grid gap-4 md:grid-cols-2 md:gap-6">
               {more.map((m) => (
                 <li key={m.slug}>
-                  <Link href={`/articles/${m.slug}/`} className="group flex h-full flex-col gap-3 rounded-block bg-surface p-6 transition-colors hover:bg-surface-strong md:p-8">
+                  <Link href={`/articles/${m.slug}/`} className="group flex h-full flex-col gap-3 rounded-card border border-border bg-surface p-5 transition-colors hover:border-accent/40 hover:bg-surface-strong">
                     <span className="text-h4 font-medium text-text transition-colors group-hover:text-accent">{m.h1}</span>
                     <span className="text-body text-text-secondary">{m.lead}</span>
                   </Link>

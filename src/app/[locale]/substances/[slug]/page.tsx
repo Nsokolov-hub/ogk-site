@@ -72,23 +72,23 @@ export default async function SubstancePage({ params, searchParams }: Props) {
       <Container>
         <PageHeader breadcrumbs={breadcrumbs} title={t('h1', { name: s.name })} lead={s.description?.[0]} />
 
-        <dl className="mt-10 grid gap-x-10 gap-y-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+        <dl className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {facts.map((f) => (
-            <div key={f.label} className="min-w-0">
+            <div key={f.label} className="min-w-0 rounded-field border border-border bg-surface p-4">
               <dt className="text-small text-text-secondary">{f.label}</dt>
-              <dd className="mt-1 text-h4 font-medium tabular-nums text-text">{f.value}</dd>
+              <dd className="chem-wrap mt-1 text-body font-semibold tabular-nums text-text md:text-h4">{f.value}</dd>
             </div>
           ))}
         </dl>
 
-        <div className="mt-16 lg:mt-20">
+        <div className="mt-10 lg:mt-12">
           <SubstancePicker
             groups={data.groups.map((g) => ({ role: g.role, title: t(`groups.${g.role}`), items: g.items }))}
           />
         </div>
 
         {s.description && s.description.length > 1 ? (
-          <section aria-labelledby="substance-about" className="mt-20 max-w-[72ch] lg:mt-28">
+          <section aria-labelledby="substance-about" className="mt-12 max-w-[72ch] lg:mt-16">
             <h2 id="substance-about" className="text-h3 font-medium text-text">
               {t('about', { name: s.name })}
             </h2>
@@ -106,7 +106,7 @@ export default async function SubstancePage({ params, searchParams }: Props) {
         ) : null}
 
         <RequestBlock
-          className="mt-20 lg:mt-28"
+          className="mt-12 lg:mt-16"
           title={t('requestTitle', { name: s.name })}
           text={t('requestText')}
           docs={settings.docs}

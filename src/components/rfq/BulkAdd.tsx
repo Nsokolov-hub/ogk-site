@@ -133,11 +133,11 @@ export function BulkAdd({ onAttach }: { onAttach: (file: File) => void }) {
   }).length ?? 0;
 
   return (
-    <div className="rounded-block bg-surface p-5 md:p-8">
-      <h2 className="text-h4 font-medium text-text">{t('title')}</h2>
-      <p className="mt-2 max-w-[70ch] text-body text-text-secondary">{t('text')}</p>
+    <div className="min-w-0 rounded-card border border-border bg-surface p-5">
+      <h2 className="text-h4 font-semibold text-text">{t('title')}</h2>
+      <p className="mt-2 max-w-[70ch] text-small text-text-secondary">{t('text')}</p>
 
-      <div className="mt-5 grid gap-4">
+      <div className="mt-4 grid min-w-0 gap-3">
         <Textarea
           label={t('label')}
           hint={t('hint', { max: MAX_LINES })}
@@ -148,12 +148,12 @@ export function BulkAdd({ onAttach }: { onAttach: (file: File) => void }) {
           className="[&_textarea]:font-normal [&_textarea]:tabular-nums"
         />
         <div className="flex flex-wrap items-center gap-3">
-          <Button size="m" onClick={() => match(lines)} aria-disabled={loading || !lines.length || undefined} disabled={!lines.length}>
+          <Button size="m" className="whitespace-normal" onClick={() => match(lines)} aria-disabled={loading || !lines.length || undefined} disabled={loading || !lines.length}>
             {loading ? t('loading') : t('match', { count: Math.min(lines.length, MAX_LINES) })}
           </Button>
           <label
             htmlFor={`${uid}-file`}
-            className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-pill bg-surface-strong px-[22px] text-body font-semibold text-accent transition-colors hover:text-accent-hover has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent sm:text-lg"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill border border-border bg-base px-4 py-2 text-small font-semibold text-accent transition-colors hover:border-accent/40 hover:text-accent-hover has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
           >
             <Upload aria-hidden size={18} strokeWidth={1.5} />
             {t('file')}
@@ -186,7 +186,7 @@ export function BulkAdd({ onAttach }: { onAttach: (file: File) => void }) {
               const Icon = r.status === 'exact' ? CircleCheck : r.status === 'multiple' ? CircleHelp : CircleAlert;
               const selected = r.candidates.find((candidate) => candidate.id === choice[i]);
               return (
-                <li key={`${r.line}-${i}`} className="grid gap-3 rounded-field bg-surface-strong p-4 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] md:items-center md:gap-6">
+                <li key={`${r.line}-${i}`} className="grid min-w-0 gap-3 rounded-field border border-border bg-base p-4">
                   <div className="flex min-w-0 items-start gap-3">
                     <Icon
                       aria-hidden
@@ -195,7 +195,7 @@ export function BulkAdd({ onAttach }: { onAttach: (file: File) => void }) {
                       className={cn('mt-0.5 shrink-0', r.status === 'exact' ? 'text-accent' : r.status === 'multiple' ? 'text-warning' : 'text-text-secondary')}
                     />
                     <div className="min-w-0">
-                      <p className="chem-wrap text-body tabular-nums text-text">{r.query}</p>
+                      <p className="chem-wrap text-body font-semibold tabular-nums text-text">{r.query}</p>
                       <p className="text-small text-text-secondary">
                         {t(`status.${r.status}`)} · {t('qty', { n: r.quantity })}
                       </p>

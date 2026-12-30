@@ -65,7 +65,7 @@ export default async function CasLetterPage({ params, searchParams }: Props) {
           lead={t('letterLead', { count: data.total, page: data.page, pages: data.pageCount })}
         />
 
-        <nav aria-label={t('letters')} className="mt-10">
+        <nav aria-label={t('letters')} className="mt-7">
           <ul className="flex flex-wrap gap-2">
             {index.letters.map((l) => (
               <li key={l.letter}>
@@ -73,8 +73,8 @@ export default async function CasLetterPage({ params, searchParams }: Props) {
                   href={`/cas/letter/${l.letter}/`}
                   aria-current={l.letter === data.letter ? 'page' : undefined}
                   className={cn(
-                    'inline-flex h-11 min-w-11 items-center justify-center rounded-full px-4 text-body font-medium transition-colors',
-                    l.letter === data.letter ? 'bg-accent text-text-on-accent' : 'bg-surface-strong text-text hover:text-accent',
+                    'inline-flex h-11 min-w-11 items-center justify-center rounded-field border border-border px-4 text-body font-semibold transition-colors',
+                    l.letter === data.letter ? 'bg-accent text-text-on-accent' : 'bg-surface text-text hover:border-accent/40 hover:text-accent',
                   )}
                 >
                   {l.letter === '0' ? t('other') : l.letter.toUpperCase()}
@@ -84,12 +84,12 @@ export default async function CasLetterPage({ params, searchParams }: Props) {
           </ul>
         </nav>
 
-        <ul className="mt-12 columns-1 gap-10 sm:columns-2 lg:columns-3">
+        <ul className="mt-8 rounded-card border border-border bg-surface p-4 columns-1 gap-5 md:columns-2 lg:columns-3 lg:p-5">
           {data.items.map((c) => (
             <li key={c.cas} className="break-inside-avoid">
-              <Link href={`/cas/${c.cas}/`} className="group flex items-baseline justify-between gap-4 rounded-sm py-1.5 text-body text-text transition-colors hover:text-accent">
+              <Link href={`/cas/${c.cas}/`} className="group flex min-h-11 items-center justify-between gap-3 border-b border-border py-2 text-body text-text transition-colors hover:text-accent">
                 <span className="chem-wrap min-w-0">{casLabel(c, locale)}</span>
-                <span className="shrink-0 text-small tabular-nums text-text-secondary group-hover:text-accent">{c.cas}</span>
+                <span className="shrink-0 font-mono text-small tabular-nums text-text-secondary group-hover:text-accent">{c.cas}</span>
               </Link>
             </li>
           ))}
@@ -104,8 +104,8 @@ export default async function CasLetterPage({ params, searchParams }: Props) {
                     href={href(n)}
                     aria-current={n === data.page ? 'page' : undefined}
                     className={cn(
-                      'inline-grid size-11 place-items-center rounded-full text-body tabular-nums transition-colors',
-                      n === data.page ? 'bg-accent text-text-on-accent' : 'bg-surface-strong text-text hover:text-accent',
+                      'inline-grid size-11 place-items-center rounded-field border border-border text-body tabular-nums transition-colors',
+                      n === data.page ? 'bg-accent text-text-on-accent' : 'bg-surface text-text hover:border-accent/40 hover:text-accent',
                     )}
                   >
                     {n}

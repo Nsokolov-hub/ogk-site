@@ -37,7 +37,9 @@ export default async function ContactsPage({ params, searchParams }: Props) {
   const settings = await getSiteSettings(locale);
   const breadcrumbs: BreadcrumbItem[] = [{ label: tc('home'), href: '/' }, { label: page.h1 }];
   const mapHref = `https://yandex.ru/maps/?text=${encodeURIComponent(settings.address.mapQuery)}`;
-  const big = 'text-h3 font-medium text-text transition-colors hover:text-accent';
+  const big = 'text-h4 font-semibold text-text transition-colors hover:text-accent';
+  const card = 'min-w-0 rounded-card border border-border bg-surface p-5';
+  const label = 'flex items-center gap-2 text-small font-medium text-text-secondary';
 
   return (
     <>
@@ -45,65 +47,67 @@ export default async function ContactsPage({ params, searchParams }: Props) {
       <Container>
         <PageHeader breadcrumbs={breadcrumbs} title={page.h1} lead={page.lead} size="h1" />
 
-        <div className="mt-14 grid gap-3 md:grid-cols-2 md:gap-4 lg:mt-20">
-          <div className="flex flex-col gap-4 rounded-block bg-surface p-6 md:p-10">
-            <h2 className="flex items-center gap-3 text-body text-text-secondary">
+        <div className="mt-8 grid min-w-0 gap-5 lg:grid-cols-2 lg:items-start lg:gap-6">
+          <div className="grid min-w-0 gap-3">
+          <section className={card}>
+            <h2 className={label}>
               <Phone aria-hidden size={20} strokeWidth={1.5} className="text-accent" />
               {t('contacts.phone')}
             </h2>
-            <TrackedLink href={settings.phone.href} event="click_phone" params={{ place: 'contacts' }} className={`${big} whitespace-nowrap`}>
+            <TrackedLink href={settings.phone.href} event="click_phone" params={{ place: 'contacts' }} className={`${big} mt-2 inline-flex min-h-11 items-center`}>
               {settings.phone.display}
             </TrackedLink>
-          </div>
-          <div className="flex flex-col gap-4 rounded-block bg-surface p-6 md:p-10">
-            <h2 className="flex items-center gap-3 text-body text-text-secondary">
+          </section>
+          <section className={card}>
+            <h2 className={label}>
               <Mail aria-hidden size={20} strokeWidth={1.5} className="text-accent" />
               {t('contacts.email')}
             </h2>
-            <div className="flex flex-col gap-2">
+            <div className="mt-3 flex flex-col gap-3">
               <p>
-                <TrackedLink href={`mailto:${settings.emails.order}`} event="click_email" params={{ place: 'contacts' }} className={`${big} break-all`}>
+                <TrackedLink href={`mailto:${settings.emails.order}`} event="click_email" params={{ place: 'contacts' }} className="chem-wrap font-semibold text-text transition-colors hover:text-accent">
                   {settings.emails.order}
                 </TrackedLink>
                 <span className="mt-1 block text-small text-text-secondary">{t('contacts.orderEmail')}</span>
               </p>
-              <p className="mt-2">
-                <TrackedLink href={`mailto:${settings.emails.info}`} event="click_email" params={{ place: 'contacts' }} className="break-all text-h4 font-medium text-text transition-colors hover:text-accent">
+              <p>
+                <TrackedLink href={`mailto:${settings.emails.info}`} event="click_email" params={{ place: 'contacts' }} className="chem-wrap font-semibold text-text transition-colors hover:text-accent">
                   {settings.emails.info}
                 </TrackedLink>
                 <span className="mt-1 block text-small text-text-secondary">{t('contacts.infoEmail')}</span>
               </p>
             </div>
-          </div>
-          <div className="flex flex-col gap-4 rounded-block bg-surface p-6 md:p-10">
-            <h2 className="flex items-center gap-3 text-body text-text-secondary">
+          </section>
+          <section className={card}>
+            <h2 className={label}>
               <MapPin aria-hidden size={20} strokeWidth={1.5} className="text-accent" />
               {t('contacts.address')}
             </h2>
-            <address className="text-h4 font-medium not-italic text-text">{settings.address.full}</address>
-            <a href={mapHref} target="_blank" rel="noopener noreferrer" className="w-fit text-body font-medium text-accent underline-offset-2 hover:underline">
+            <address className="mt-3 text-body font-medium not-italic text-text">{settings.address.full}</address>
+            <a href={mapHref} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 w-fit items-center text-body font-medium text-accent underline-offset-2 hover:underline">
               {t('contacts.map')}
               <span className="sr-only"> {t('newTab')}</span>
             </a>
-          </div>
-          <div className="flex flex-col gap-4 rounded-block bg-surface p-6 md:p-10">
-            <h2 className="flex items-center gap-3 text-body text-text-secondary">
+          </section>
+          <section className={card}>
+            <h2 className={label}>
               <Clock aria-hidden size={20} strokeWidth={1.5} className="text-accent" />
               {t('contacts.hours')}
             </h2>
-            <p className="text-h4 font-medium text-text">{settings.hours}</p>
-            <p className="text-body text-text-secondary">{t('contacts.hoursNote')}</p>
+            <p className="mt-3 text-body font-semibold text-text">{settings.hours}</p>
+            <p className="mt-2 text-small text-text-secondary">{t('contacts.hoursNote')}</p>
+          </section>
           </div>
+          <RequestBlock title={t('contacts.formTitle')} text={t('contacts.formText')} docs={settings.docs} formType="contacts_request" layout="stack" />
         </div>
 
-        <div className="mt-20 flex flex-col gap-20 lg:mt-28 lg:gap-28">
-          <section aria-labelledby="contacts-requisites" className="grid gap-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-16">
+        <div className="mt-12">
+          <section aria-labelledby="contacts-requisites" className="grid gap-4 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-8">
             <h2 id="contacts-requisites" className="text-h3 font-medium text-text">
               {t('requisites.title')}
             </h2>
             <Requisites settings={settings} />
           </section>
-          <RequestBlock title={t('contacts.formTitle')} text={t('contacts.formText')} docs={settings.docs} formType="contacts_request" />
         </div>
       </Container>
     </>

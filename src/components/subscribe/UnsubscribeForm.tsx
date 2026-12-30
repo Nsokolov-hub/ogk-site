@@ -25,7 +25,7 @@ export function UnsubscribeForm({ token }: { token: string }) {
 
   return (
     <div className="flex max-w-xl flex-col gap-4">
-      <Button type="button" size="m" onClick={submit} aria-disabled={state === 'sending' || undefined}>
+      <Button type="button" size="m" onClick={submit} disabled={state === 'sending'} aria-disabled={state === 'sending' || undefined} className="w-full whitespace-normal sm:w-fit">
         {state === 'sending' ? t('sending') : t('submit')}
       </Button>
       {state === 'error' ? <FormStatus kind="error" title={t('errorTitle')}>{t('errorText')}</FormStatus> : null}

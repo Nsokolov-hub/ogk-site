@@ -160,20 +160,14 @@ export function RequestForm({
         void handleSubmit(onSubmit, () => track('form_error', { form_type: formType, reason: 'validation' }))(event);
       }}
       onFocusCapture={onFocusCapture}
-      className="relative flex scroll-mt-32 flex-col gap-4 md:gap-5"
+      className="relative flex min-w-0 scroll-mt-28 flex-col gap-4"
       aria-busy={isSubmitting}
     >
-      <p className="text-small text-text-secondary">{t('requiredHint')}</p>
-      <p className="text-small text-text-secondary">{t('quickHint')}</p>
-      <div className="grid gap-4 md:grid-cols-2 md:gap-5">
-        <Input label={t('fullName')} autoComplete="name" placeholder={t('fullNamePlaceholder')} error={err(errors.name?.message)} {...register('name')} />
-        <Input
-          label={t('company')}
-          autoComplete="organization"
-          placeholder={t('companyPlaceholder')}
-          error={err(errors.company?.message)}
-          {...register('company')}
-        />
+      <div className="space-y-1">
+        <p className="text-small text-text-secondary">{t('quickHint')}</p>
+        <p className="text-caption text-text-secondary">{t('requiredHint')}</p>
+      </div>
+      <div className="grid min-w-0 gap-3 md:grid-cols-2">
         <Input
           label={t('email')}
           required
@@ -200,6 +194,14 @@ export function RequestForm({
             />
           )}
         />
+        <Input label={t('fullName')} autoComplete="name" placeholder={t('fullNamePlaceholder')} error={err(errors.name?.message)} {...register('name')} />
+        <Input
+          label={t('company')}
+          autoComplete="organization"
+          placeholder={t('companyPlaceholder')}
+          error={err(errors.company?.message)}
+          {...register('company')}
+        />
       </div>
       <Textarea label={t('message')} required={!file} placeholder={t('messagePlaceholder')} error={err(errors.message?.message)} {...register('message')} />
       <FileInput
@@ -225,7 +227,7 @@ export function RequestForm({
 
       {status?.kind === 'error' ? <FormStatus kind="error" title={t('errorTitle')}>{t(status.key)}</FormStatus> : null}
 
-      <Button type="submit" size="l" aria-disabled={isSubmitting || undefined} className="mt-2">
+      <Button type="submit" size="l" disabled={isSubmitting} aria-disabled={isSubmitting || undefined} className="mt-1 whitespace-normal">
         {isSubmitting ? t('sending') : t('submit')}
       </Button>
     </form>

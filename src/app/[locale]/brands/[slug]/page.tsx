@@ -73,7 +73,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
         .map((c) => ({ label: names.get(`/catalog/${c.slug}/`) ?? '', href: `/catalog/${c.slug}/` }))
         .filter((g) => g.label)
         .slice(0, 8);
-  const h2 = 'text-h3 font-medium text-text';
+  const h2 = 'text-h3 font-semibold text-text';
   const allItems = (
     <Link
       href={`/catalog/?brand=${b.slug}`}
@@ -94,9 +94,9 @@ export default async function BrandPage({ params, searchParams }: Props) {
           title={b.h1}
           lead={b.intro}
           aside={
-            <div className="grid h-36 w-full place-items-center rounded-block bg-surface px-10 sm:w-80 lg:h-44">
+            <div className="grid h-28 w-full place-items-center rounded-card border border-border bg-surface px-6 sm:w-64 lg:h-36">
               {b.logo ? (
-                <Image src={b.logo} alt={t('page.logoAlt', { brand: b.name })} width={212} height={172} unoptimized priority className="h-24 w-auto object-contain lg:h-28" />
+                <Image src={b.logo} alt={t('page.logoAlt', { brand: b.name })} width={212} height={172} unoptimized priority className="h-20 w-auto object-contain lg:h-24" />
               ) : (
                 <span className="text-h2 font-medium text-text">{b.name}</span>
               )}
@@ -104,16 +104,16 @@ export default async function BrandPage({ params, searchParams }: Props) {
           }
         />
 
-        <dl className="mt-10 grid gap-x-10 gap-y-5 sm:grid-cols-3 lg:max-w-[900px]">
+        <dl className="mt-7 grid gap-3 sm:grid-cols-3">
           {facts.map((f) => (
-            <div key={f.label}>
+            <div key={f.label} className="min-w-0 rounded-field border border-border bg-surface p-4">
               <dt className="text-small text-text-secondary">{f.label}</dt>
-              <dd className="mt-1 text-h4 font-medium text-text">{f.value}</dd>
+              <dd className="mt-1 text-h4 font-semibold text-text">{f.value}</dd>
             </div>
           ))}
         </dl>
 
-        <div className="mt-20 flex flex-col gap-20 lg:mt-28 lg:gap-28">
+        <div className="mt-12 flex flex-col gap-12 lg:mt-16 lg:gap-16">
           {/* Разделы каталога с товарами бренда */}
           <section aria-labelledby="brand-groups">
             <h2 id="brand-groups" className={h2}>
@@ -126,7 +126,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
                   <li key={g.href}>
                     <Link
                       href={g.href}
-                      className="inline-flex h-11 items-center gap-2 rounded-pill bg-surface-strong px-5 text-body text-text transition-colors hover:text-accent"
+                      className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-x-2 rounded-field border border-border bg-surface px-4 py-2 text-body text-text transition-colors hover:border-accent/40 hover:text-accent"
                     >
                       {g.label}
                       {count ? <span className="text-small tabular-nums text-text-secondary">{count}</span> : null}
@@ -145,12 +145,12 @@ export default async function BrandPage({ params, searchParams }: Props) {
                 </h2>
                 {!data.products.length ? allItems : null}
               </div>
-              <ul className="mt-6 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+              <ul className="mt-5 grid gap-3 sm:grid-cols-2">
                 {data.featuredProducts.map((product) => (
                   <li key={product.id}>
                     <Link
                       href={`/product/${product.slug}/`}
-                      className="inline-flex flex-wrap items-baseline gap-x-2 py-1 text-body font-medium text-accent hover:underline"
+                      className="flex h-full flex-wrap items-baseline gap-x-2 rounded-field border border-border bg-surface p-4 text-body font-medium text-accent transition-colors hover:border-accent/40 hover:bg-surface-strong"
                     >
                       <span>{product.name}</span>
                       <span className="text-small text-text-secondary">{product.catalogNumber}</span>
@@ -169,7 +169,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
                 </h2>
                 {allItems}
               </div>
-              <ul className="mt-6 grid gap-3 sm:grid-cols-2 md:gap-6 lg:grid-cols-3 xl:grid-cols-4">
+              <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {data.products.map((p) => (
                   <li key={p.id}>
                     <ProductCard product={p} size="sm" place="list" />
@@ -178,7 +178,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
               </ul>
             </section>
           ) : !data.featuredProducts.length ? (
-            <section aria-labelledby="brand-products" className="rounded-block bg-surface p-6 md:p-10">
+            <section aria-labelledby="brand-products" className="rounded-block border border-border bg-surface p-5 md:p-7">
               <h2 id="brand-products" className={h2}>
                 {t('page.noItemsTitle', { brand: b.name })}
               </h2>

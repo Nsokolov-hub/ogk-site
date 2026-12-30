@@ -35,15 +35,15 @@ export default async function SolutionsPage({ params }: Props) {
       <Container>
         <PageHeader breadcrumbs={breadcrumbs} title={t('list.h1')} lead={t('list.lead')} size="h1" />
 
-        <ul className="mt-12 grid gap-4 md:grid-cols-2 lg:mt-16">
+        <ul className="mt-8 grid gap-3 md:grid-cols-2">
           {list.map((s) => (
             <li key={s.slug}>
               <Link
                 href={`/solutions/${s.slug}/`}
-                className="group flex h-full flex-col gap-6 rounded-block bg-surface p-6 transition-colors hover:bg-surface-strong md:p-10"
+                className="group flex h-full min-w-0 flex-col gap-4 rounded-card border border-border bg-surface p-5 transition-colors hover:border-accent/40 hover:bg-surface-strong"
               >
                 <div>
-                  <h2 className="text-h3 font-medium text-text transition-colors group-hover:text-accent">{s.h1}</h2>
+                  <h2 className="text-h4 font-semibold text-text transition-colors group-hover:text-accent">{s.h1}</h2>
                   <p className="mt-3 text-body text-text-secondary md:text-lg">{s.summary}</p>
                 </div>
                 <ul className="flex flex-col gap-2">
@@ -63,7 +63,7 @@ export default async function SolutionsPage({ params }: Props) {
           ))}
         </ul>
 
-        <RequestBlock className="mt-20 lg:mt-28" title={t('list.requestTitle')} text={t('list.requestText')} docs={settings.docs} formType="solutions_request" />
+        <RequestBlock className="mt-10 lg:mt-12" title={t('list.requestTitle')} text={t('list.requestText')} docs={settings.docs} formType="solutions_request" />
       </Container>
     </>
   );

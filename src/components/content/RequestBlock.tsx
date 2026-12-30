@@ -12,6 +12,7 @@ export function RequestBlock({
   defaultMessage,
   formType = 'request',
   aside,
+  layout = 'split',
   className,
 }: {
   id?: string;
@@ -22,16 +23,17 @@ export function RequestBlock({
   defaultMessage?: string;
   formType?: string;
   aside?: ReactNode;
+  layout?: 'split' | 'stack';
   className?: string;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className={cn('scroll-mt-28 rounded-block bg-surface p-6 md:p-10 lg:p-14', className)}>
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+    <section id={id} aria-labelledby={`${id}-title`} className={cn('min-w-0 scroll-mt-28 rounded-block border border-border bg-surface p-5 md:p-7', className)}>
+      <div className={cn('grid gap-6', layout === 'split' && 'lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-10')}>
         <div>
-          <h2 id={`${id}-title`} className="text-h3 font-medium text-text">
+          <h2 id={`${id}-title`} className="text-h3 font-semibold text-text">
             {title}
           </h2>
-          <p className="mt-4 text-body text-text-secondary md:text-lg">{text}</p>
+          <p className="mt-2 text-body text-text-secondary">{text}</p>
           {aside}
         </div>
         <RequestForm docs={docs} defaultMessage={defaultMessage} formType={formType} />

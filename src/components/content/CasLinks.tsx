@@ -12,10 +12,10 @@ export function CasLinks({ items, locale, offersLabel }: { items: CasRef[]; loca
         <li key={c.cas} className="max-w-full">
           <Link
             href={`/cas/${c.cas}/`}
-            className="inline-flex min-h-11 max-w-full flex-wrap items-baseline gap-x-2 rounded-pill bg-surface-strong px-5 py-2 text-body text-text transition-colors hover:text-accent"
+            className="inline-flex min-h-11 max-w-full flex-wrap items-baseline gap-x-2 rounded-field border border-border bg-surface px-3 py-2 text-body text-text transition-colors hover:border-accent/40 hover:text-accent"
           >
             <span className="chem-wrap min-w-0">{casLabel(c, locale)}</span>
-            <span className="text-small tabular-nums text-text-secondary">
+            <span className="font-mono text-small tabular-nums text-text-secondary">
               CAS {c.cas}
               {offersLabel ? ` · ${offersLabel(c.offers)}` : ''}
             </span>

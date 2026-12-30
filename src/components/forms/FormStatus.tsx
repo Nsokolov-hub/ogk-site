@@ -21,14 +21,14 @@ export function FormStatus({
     <div
       role={kind === 'error' ? 'alert' : 'status'}
       className={cn(
-        'flex gap-3 rounded-field border p-4 md:p-5',
+        'flex min-w-0 gap-3 rounded-field border p-4',
         kind === 'success' ? 'border-accent/40 bg-accent/10' : 'border-error/50 bg-error/10',
         className,
       )}
     >
-      <Icon aria-hidden size={24} strokeWidth={1.5} className={kind === 'success' ? 'text-accent' : 'text-error'} />
-      <div className="flex flex-col gap-1">
-        <p className="text-body font-medium text-text">{title}</p>
+      <Icon aria-hidden size={22} strokeWidth={1.5} className={cn('mt-0.5 shrink-0', kind === 'success' ? 'text-accent' : 'text-error')} />
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="chem-wrap text-body font-semibold text-text">{title}</p>
         {children ? <div className="text-small text-text-secondary">{children}</div> : null}
       </div>
     </div>

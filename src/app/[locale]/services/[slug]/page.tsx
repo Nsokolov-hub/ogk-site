@@ -59,24 +59,24 @@ export default async function ServicePage({ params, searchParams }: Props) {
   if (s.faq?.length) ld.push(faqLd(s.faq));
 
   const others = all.filter((x) => x.slug !== s.slug).map((x) => ({ label: x.name, href: `/services/${x.slug}/` }));
-  const h2 = 'text-h3 font-medium text-text';
+  const h2 = 'text-h3 font-semibold text-text';
 
   return (
     <>
       <JsonLd data={ld} />
       <TrackView event="service_view" params={{ service: s.slug }} />
       <Container>
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:items-end lg:gap-16">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:items-end lg:gap-8">
           <PageHeader breadcrumbs={breadcrumbs} title={s.h1} lead={s.intro} size="h1">
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Button href="#service-form" size="m">
+              <Button href="#service-form" size="m" className="max-w-full">
                 {s.form.title}
               </Button>
               <TrackedLink
                 href={settings.phone.href}
                 event="click_phone"
                 params={{ place: 'service' }}
-                className="inline-flex h-12 items-center gap-2 rounded-pill bg-surface-strong px-[22px] text-body font-semibold text-accent transition-colors hover:text-accent-hover sm:text-lg"
+                className="inline-flex min-h-12 max-w-full items-center gap-2 rounded-pill border border-border bg-surface px-5 py-2 text-body font-semibold text-text transition-colors hover:border-accent/40 hover:text-accent"
               >
                 <Phone aria-hidden size={18} strokeWidth={1.5} />
                 {settings.phone.display}
@@ -84,21 +84,21 @@ export default async function ServicePage({ params, searchParams }: Props) {
             </div>
           </PageHeader>
           {s.image ? (
-            <div className="relative hidden aspect-[4/3] overflow-hidden rounded-block bg-surface lg:block">
+            <div className="relative hidden aspect-[4/3] overflow-hidden rounded-card border border-border bg-surface lg:block">
               <Image src={s.image.src} alt={s.image.alt} fill priority sizes="(min-width: 1024px) 33vw, 0px" className="object-contain p-8" />
             </div>
           ) : null}
         </div>
 
-        <div className="mt-20 flex flex-col gap-20 lg:mt-28 lg:gap-28">
+        <div className="mt-12 flex flex-col gap-12 lg:mt-16 lg:gap-16">
           {/* Что входит */}
           <section aria-labelledby="service-includes">
             <h2 id="service-includes" className={h2}>
               {t('page.includes')}
             </h2>
-            <ul className="mt-8 grid gap-x-12 gap-y-5 md:grid-cols-2">
+            <ul className="mt-5 grid gap-3 md:grid-cols-2">
               {s.includes.map((item) => (
-                <li key={item} className="flex gap-3 text-body text-text md:text-lg">
+                <li key={item} className="flex gap-3 rounded-card border border-border bg-surface p-4 text-body text-text">
                   <CircleCheck aria-hidden size={24} strokeWidth={1.5} className="mt-0.5 shrink-0 text-accent" />
                   {item}
                 </li>
@@ -111,10 +111,10 @@ export default async function ServicePage({ params, searchParams }: Props) {
             <h2 id="service-steps" className={h2}>
               {t('page.steps')}
             </h2>
-            <ol className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
+            <ol className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
               {s.steps.map((step, i) => (
-                <li key={step.title} className="flex flex-col gap-3 rounded-block bg-surface p-6 md:p-7">
-                  <span aria-hidden className="text-h2 font-medium leading-none text-accent">
+                <li key={step.title} className="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface p-5">
+                  <span aria-hidden className="font-mono text-small font-semibold text-accent">
                     {i + 1}
                   </span>
                   <h3 className="text-h4 font-medium text-text">{step.title}</h3>
@@ -129,7 +129,7 @@ export default async function ServicePage({ params, searchParams }: Props) {
               <h2 id="service-table" className={h2}>
                 {s.table.caption}
               </h2>
-              <div className="mt-8 overflow-x-auto rounded-block">
+              <div className="mt-5 overflow-x-auto rounded-field border border-border">
                 <table className="w-full min-w-[640px] border-collapse text-left">
                   <caption className="sr-only">{s.table.caption}</caption>
                   <thead className="bg-surface-strong">
@@ -185,7 +185,7 @@ export default async function ServicePage({ params, searchParams }: Props) {
               </h2>
               <ul className="mt-8 flex flex-col gap-3">
                 {s.needs.map((n) => (
-                  <li key={n} className="rounded-field bg-surface px-5 py-4 text-body text-text md:text-lg">
+                  <li key={n} className="rounded-field border border-border bg-surface px-4 py-3 text-body text-text">
                     {n}
                   </li>
                 ))}
@@ -194,8 +194,8 @@ export default async function ServicePage({ params, searchParams }: Props) {
           ) : null}
 
           {/* Форма расчёта (SC-06) */}
-          <section id="service-form" aria-labelledby="service-form-title" className="scroll-mt-28 rounded-block bg-surface p-6 md:p-10 lg:p-14">
-            <div className="grid gap-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-16">
+          <section id="service-form" aria-labelledby="service-form-title" className="scroll-mt-28 rounded-block border border-border bg-surface p-5 md:p-7">
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-10">
               <div>
                 <h2 id="service-form-title" className={h2}>
                   {s.form.title}

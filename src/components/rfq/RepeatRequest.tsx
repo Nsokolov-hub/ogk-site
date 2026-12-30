@@ -53,12 +53,12 @@ export function RepeatRequest() {
   if (state === 'added') return <FormStatus kind="success" title={t('added')}>{t('reviewCart')}</FormStatus>;
 
   return (
-    <section aria-labelledby="repeat-request-title" className="rounded-block border border-accent/40 bg-surface p-5 md:p-8">
-      <h2 id="repeat-request-title" className="text-h3 font-medium text-text">{t('title')}</h2>
+    <section aria-labelledby="repeat-request-title" className="min-w-0 rounded-card border border-accent/40 bg-surface p-5">
+      <h2 id="repeat-request-title" className="text-h4 font-semibold text-text">{t('title')}</h2>
       <p className="mt-3 text-body text-text-secondary">{t('text')}</p>
       <ul className="my-5 grid gap-3">
         {items.map((item, index) => (
-          <li key={index} className="rounded-field bg-surface-strong p-4 text-body text-text">
+          <li key={index} className="rounded-field border border-border bg-base p-3 text-body text-text">
             <p className="chem-wrap font-medium">{item.name}</p>
             <p className="mt-1 text-small text-text-secondary">{[item.brand, item.catalogNumber, item.cas ? `CAS ${item.cas}` : '', item.packaging].filter(Boolean).join(' · ')}</p>
             <p className="mt-1 text-small text-text">{t('quantity', { count: item.quantity, unit: item.unit === 'pack' ? t('pack') : tu(item.unit) })}</p>

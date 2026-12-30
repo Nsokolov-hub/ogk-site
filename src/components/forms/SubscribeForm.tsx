@@ -89,7 +89,7 @@ export function SubscribeForm({ docs }: { docs: SiteSettings['docs'] }) {
           className="md:flex-1"
           {...register('email')}
         />
-        <Button type="submit" size="m" aria-disabled={isSubmitting || undefined} className="md:mt-0 md:h-[54px]">
+        <Button type="submit" size="m" disabled={isSubmitting} aria-disabled={isSubmitting || undefined} className="min-h-11 whitespace-normal md:mt-0 md:h-12">
           {isSubmitting ? tf('sending') : t('submit')}
         </Button>
       </div>

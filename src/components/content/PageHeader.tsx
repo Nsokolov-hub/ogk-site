@@ -25,12 +25,12 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <header className={cn('pt-24 lg:pt-[150px]', className)}>
+    <header className={cn('pt-24 lg:pt-28', className)}>
       <Breadcrumbs items={breadcrumbs} />
-      <div className={cn('mt-6 grid gap-8', aside && 'lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-12')}>
+      <div className={cn('mt-4 grid gap-5 lg:gap-8', aside && 'lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-10')}>
         <div className="min-w-0">
-          <h1 className={cn('max-w-[24ch] font-medium text-text', size === 'h1' ? 'text-h1' : 'text-title max-w-[32ch]')}>{title}</h1>
-          {lead ? <p className="mt-4 max-w-[68ch] text-lead text-text md:mt-5">{lead}</p> : null}
+          <h1 className={cn('chem-wrap font-semibold text-text', size === 'h1' ? 'max-w-[27ch] text-h1' : 'max-w-[42ch] text-title')}>{title}</h1>
+          {lead ? <p className="mt-3 max-w-[64ch] text-lead text-text-secondary md:mt-4">{lead}</p> : null}
           {children}
         </div>
         {aside}

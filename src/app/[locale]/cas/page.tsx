@@ -37,13 +37,13 @@ export default async function CasIndexPage({ params }: Props) {
       <Container>
         <PageHeader breadcrumbs={breadcrumbs} title={t('h1')} lead={t('lead', { count: index.total })} />
 
-        <nav aria-label={t('letters')} className="mt-10">
+        <nav aria-label={t('letters')} className="mt-7">
           <ul className="flex flex-wrap gap-2">
             {index.letters.map((l) => (
               <li key={l.letter}>
                 <Link
                   href={`/cas/letter/${l.letter}/`}
-                  className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-surface-strong px-4 text-body font-medium text-text transition-colors hover:text-accent"
+                  className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-field border border-border bg-surface px-4 text-body font-semibold text-text transition-colors hover:border-accent/40 hover:text-accent"
                 >
                   {l.letter === '0' ? t('other') : l.letter.toUpperCase()}
                   <span className="text-small tabular-nums text-text-secondary">{l.count}</span>
@@ -54,7 +54,7 @@ export default async function CasIndexPage({ params }: Props) {
         </nav>
 
         {index.popular.length ? (
-          <section aria-labelledby="cas-popular" className="mt-16 lg:mt-20">
+          <section aria-labelledby="cas-popular" className="mt-10 lg:mt-12">
             <h2 id="cas-popular" className="text-h3 font-medium text-text">
               {t('popular')}
             </h2>
@@ -64,7 +64,7 @@ export default async function CasIndexPage({ params }: Props) {
           </section>
         ) : null}
 
-        <p className="mt-16 max-w-[72ch] text-body text-text-secondary">
+        <p className="mt-10 max-w-[72ch] text-body text-text-secondary">
           {t('hint')}{' '}
           <Link href="/substances/" className="font-medium text-accent hover:text-accent-hover">
             {t('substances')}
