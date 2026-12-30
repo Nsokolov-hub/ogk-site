@@ -173,7 +173,24 @@ test.describe('Закупочные сценарии и сохранение н�
     }
   });
 
-  test('главная показывает слайды, пять тематических ссылок и переход в контакты', async ({ page }) => {
+  test('мобильное меню закрывается при переходе к десктопной ширине', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await dismissCookies(page);
+    await page.getByRole('navigation', { name: 'Мобильная навигация' }).getByRole('button', { name: 'Ещё' }).click();
+    await expect(page.getByRole('dialog', { name: 'Меню сайта' })).toBeVisible();
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await expect(page.getByRole('dialog', { name: 'Меню сайта' })).toHaveCount(0);
+    await page.locator('header').getByRole('link', { name: 'Каталог', exact: true }).click({ trial: true });
+    await page.locator('header').getByRole('button', { name: 'Открыть меню' }).click();
+    await expect(page.locator('#site-menu')).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator('#site-menu')).toHaveCount(0);
+    await page.getByRole('navigation', { name: 'Мобильная навигация' }).getByRole('link', { name: 'Каталог' }).click();
+    await expect(page).toHaveURL(/\/catalog\/$/);
+  });
+
+  test('главная показывает поиск, все направления, пять тематических ссылок и переход в контакты', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     for (const width of [1440, 1024, 768, 390]) {
       await page.setViewportSize({ width, height: 900 });
@@ -181,16 +198,19 @@ test.describe('Закупочные сценарии и сохранение н�
       await dismissCookies(page);
       const hero = page.getByRole('region', { name: 'Главные предложения', exact: true }).last();
       await expect(hero.getByRole('heading', { level: 1 })).toBeInViewport();
-      await expect(hero.locator('button')).toHaveCount(2);
-      const merck = hero.locator('[role="group"]:not([aria-hidden]) img[src*="merck"]').first();
-      expect(await merck.evaluate((image) => {
-        for (let el: Element | null = image; el && !el.classList.contains('hero-plates'); el = el.parentElement) {
-          if (getComputedStyle(el).filter.includes('blur(')) return false;
-        }
-        return true;
-      })).toBeTruthy();
-      await hero.getByRole('button', { name: 'Следующий слайд' }).click();
-      await expect(hero.getByRole('heading', { name: /хроматографии/ })).toBeVisible();
+      await expect(hero.getByRole('searchbox', { name: 'Поиск по каталогу' })).toBeInViewport();
+      await expect(hero.locator('a[href="/catalog/"]').first()).toBeVisible();
+      await expect(hero.locator('a[href="/rfq/#bulk"]')).toBeVisible();
+      await expect(hero.locator('a[href="/rfq/#file"]')).toBeVisible();
+      const directions = page.locator('section[aria-labelledby="directions-title"]');
+      await expect(directions.getByRole('heading', { name: /хроматографии/ })).toBeVisible();
+      await expect(directions.getByRole('heading', { name: /Перевозка фармацевтики/ })).toBeVisible();
+      await expect(directions.locator('a[href="/catalog/chromatography/"]').first()).toBeVisible();
+      await expect(directions.locator('a[href="/services/pharma-logistics/"]')).toBeVisible();
+      for (const image of await directions.locator('article img').all()) {
+        await image.scrollIntoViewIfNeeded();
+        await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+      }
       const offers = page.locator('.offer-rail');
       await expect(offers.getByRole('link')).toHaveCount(5);
       const offerControls = page.locator('section[aria-labelledby="offers-title"] button');
