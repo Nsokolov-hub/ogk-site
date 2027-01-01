@@ -181,6 +181,25 @@ def test_watchdog_alerts_once_an_hour_per_problem(sessions, monkeypatch):
         assert len(dog.run(db, sent.append)) == 2
 
 
+def test_watchdog_reports_supplier_access_and_pending_quality_issue_without_raw_data(sessions, monkeypatch):
+    from app.catalog.models import SupplierOfferChange
+    from app.catalog.settings import get_setting, set_setting
+
+    monkeypatch.setattr(settings, 'competitor_stock_enabled', True)
+    monkeypatch.setattr(monitoring, 'check_parts', lambda db: {'database': True, 'search': True})
+    with sessions.begin() as db:
+        set_setting(db, 'competitor_stock', {**get_setting(db, 'competitor_stock'), 'sources': ['chimmed']})
+        set_setting(db, 'competitor_source_state', {'chimmed': {'manual_required': True, 'reason': 'captcha'}})
+        db.add(SupplierOfferChange(source='chimmed', external_id='private-id', kind='price_anomaly', state='pending',
+                                   observed_at=utcnow(), details={'raw': 'secret supplier response'}))
+    sent: list[str] = []
+    dog = monitoring.Watchdog()
+    with sessions() as db:
+        assert sorted(dog.run(db, sent.append)) == ['supplier:chimmed:manual', 'supplier:chimmed:quality']
+        assert dog.run(db, sent.append) == []
+    assert 'private-id' not in str(sent) and 'secret supplier response' not in str(sent)
+
+
 def test_error_reports_carry_no_personal_data():
     report = {'request': {'url': 'https://www.ogk-chem.ru/api/v1/public/requests', 'data': '{"phone": "+7999"}',
                           'cookies': {'ogk_attr': 'x'}, 'headers': {'User-Agent': 'UA', 'Cookie': 'a=b',
