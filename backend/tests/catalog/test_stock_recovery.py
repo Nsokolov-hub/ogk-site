@@ -1,5 +1,6 @@
 from datetime import timedelta
 from io import StringIO
+from typing import Any
 
 import httpx
 import pytest
@@ -34,8 +35,10 @@ def test_file_cannot_relabel_or_rejuvenate_offers_and_dry_run_writes_nothing(ses
             return stock_file.apply_file(db, StringIO(contents), apply=apply, now=now)
 
         assert run(apply=False)['available'] == 1
-        for fields in [{'count': '-1'}, {'pack': '50 г'}, {'at': now + timedelta(minutes=1)},
-                       {'at': now - timedelta(hours=6)}, {'at': now.replace(tzinfo=None)}, {'duplicate': True}]:
+        invalid: list[dict[str, Any]] = [{'count': '-1'}, {'pack': '50 г'}, {'at': now + timedelta(minutes=1)},
+                                         {'at': now - timedelta(hours=6)}, {'at': now.replace(tzinfo=None)},
+                                         {'duplicate': True}]
+        for fields in invalid:
             with pytest.raises(ValueError):
                 run(**fields)
         assert not item.supplier_stock and old.quantity is None
@@ -90,7 +93,7 @@ def test_missing_detail_link_is_hidden_without_renewing_and_recovers(sessions, m
 
     monkeypatch.setattr(competitors, 'http_client', lambda: httpx.Client(transport=httpx.MockTransport(answer)))
     result = stock_refresh.turn(sessions)
-    assert result['sources']['labteh']['broken_links'] == 1
+    assert result is not None and result['sources']['labteh']['broken_links'] == 1
     with sessions.begin() as db:
         row = db.scalars(select(CompetitorOffer)).one()
         assert not offer_view(db, row)['url'] and as_utc(row.seen_at) == now
@@ -101,7 +104,7 @@ def test_missing_detail_link_is_hidden_without_renewing_and_recovers(sessions, m
     assert requests == [url, url]
 
 
-def test_refresh_canonical_redirect_requires_same_article_and_size():
+def test_refresh_canonical_redirect_requires_same_article_and_size(sessions):
     old, new = labteh.START + 'old/', labteh.START + 'new/'
 
     def answer(request):
@@ -113,11 +116,12 @@ def test_refresh_canonical_redirect_requires_same_article_and_size():
             <table><tr><th>Каталожный номер</th><th>Срок поставки</th></tr>
             <tr><td>2-03708</td><td>В наличии</td></tr></table>""")
 
-    with httpx.Client(transport=httpx.MockTransport(answer)) as client:
+    with sessions() as db, httpx.Client(transport=httpx.MockTransport(answer)) as client:
         public = PublicClient(client, labteh.ORIGIN, 'StockCheck', list(labteh.PREFIXES))
+        brands = competitors.Brands(db)
         task = {'s': 'labteh', 'url': old, 'expected_ids': [identity(old, '62840', '100 г')]}
-        page = stock_refresh.fetch(public, task, None)
+        page = stock_refresh.fetch(public, task, brands)
         assert page.offers[0].url == new and page.offers[0].external_id == identity(new, '62840', '100 г')
         assert page.unavailable_ids == task['expected_ids']
         with pytest.raises(competitors.ParseChanged):
-            stock_refresh.fetch(public, {**task, 'expected_ids': [identity(old, '62840', '5 г')]}, None)
+            stock_refresh.fetch(public, {**task, 'expected_ids': [identity(old, '62840', '5 г')]}, brands)

@@ -248,15 +248,17 @@ def test_interrupted_chimmed_resumes_only_after_fresh_permission_and_deduplicate
     monkeypatch.setattr(competitors, 'http_client', lambda: httpx.Client(transport=httpx.MockTransport(handle)))
     with sessions.begin() as db:
         set_setting(db, 'competitor_stock', {**get_setting(db, 'competitor_stock'), 'max_pages_per_source': 2})
-    assert len(stock_refresh.turn(sessions)['queue']) == 2
+    result = stock_refresh.turn(sessions)
+    assert result is not None and len(result['queue']) == 2
     assert requested == [1]
     blocked = True
     result = stock_refresh.turn(sessions)
-    assert result['sources']['chimmed']['deferred_pages'] == 2
+    assert result is not None and result['sources']['chimmed']['deferred_pages'] == 2
     assert stock_refresh.turn(sessions) is None
     with sessions.begin() as db:
         set_setting(db, stock_refresh.RESULT_KEY, {})
-    assert stock_refresh.turn(sessions)['sources']['chimmed']['refused'] == 'robots_unavailable'
+    result = stock_refresh.turn(sessions)
+    assert result is not None and result['sources']['chimmed']['refused'] == 'robots_unavailable'
     assert requested == [1]
     with sessions.begin() as db:
         pending = get_setting(db, stock_refresh.PENDING_KEY)
@@ -266,7 +268,7 @@ def test_interrupted_chimmed_resumes_only_after_fresh_permission_and_deduplicate
         set_setting(db, 'competitor_stock', {**get_setting(db, 'competitor_stock'), 'max_pages_per_source': 10})
     blocked = False
     result = stock_refresh.turn(sessions)
-    assert result['sources']['chimmed']['resumed_pages'] == 2
+    assert result is not None and result['sources']['chimmed']['resumed_pages'] == 2
     assert requested == [1, 2, 3, 1]
     with sessions() as db:
         assert not get_setting(db, stock_refresh.PENDING_KEY)
