@@ -7,13 +7,22 @@ Observed rows have a manufacturer article and CAS in the linked title, a separat
 import re
 from collections.abc import Callable
 from typing import Any
-from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.parse import urlsplit
 
 import httpx
 
 from app.catalog.normalize import cas_or_none
 from app.catalog.stock_sources.base import Offer, Page, ParseChanged, check_answer
-from app.catalog.stock_sources.html import Document, header_table, identity, links, negative, positive, tasks
+from app.catalog.stock_sources.html import (
+    Document,
+    header_table,
+    identity,
+    links,
+    negative,
+    positive,
+    public_url,
+    tasks,
+)
 
 ORIGIN = 'https://labteh.com'
 START = f'{ORIGIN}/catalog/khimicheskie-reaktivy/'
@@ -66,15 +75,18 @@ def parse(page: str, url: str) -> Page:
                 out.incomplete = 'missing_product_link'
                 continue
             title = anchors[0].text()
-            parsed_url = urlsplit(urljoin(url, anchors[0].attrs.get('href', '')))
-            product_url = urlunsplit((parsed_url.scheme, parsed_url.netloc, parsed_url.path, '', ''))
-            if parsed_url.netloc != urlsplit(url).netloc or not any(parsed_url.path.startswith(p) for p in PREFIXES):
+            href = re.sub(r'\?sphrase_id=\d+$', '', anchors[0].attrs.get('href', ''))
+            product_url = public_url(href, url, PREFIXES)
+            if not product_url or product_url == url or urlsplit(product_url).query:
                 out.incomplete = 'product_link_changed'
                 continue
             product_urls.add(product_url)
             available, quantity = positive(row[shipping].text())
             if not available:
-                if not negative(row[shipping].text()) and quantity != 0:
+                if negative(row[shipping].text()) or quantity == 0:
+                    if details := title_identity(title):
+                        out.unavailable_ids.append(identity(product_url, details[1], details[3]))
+                else:
                     out.incomplete = 'delivery_marker_changed'
                 continue
             found_identity = title_identity(title)
@@ -108,7 +120,8 @@ def parse(page: str, url: str) -> Page:
 
 
 def page(client: httpx.Client, task: dict[str, Any], wanted: Callable[[str], bool]) -> Page:
-    return parse(check_answer(client.get(task['url'])).text, task['url'])
+    response = check_answer(client.get(task['url']))
+    return parse(response.text, str(response.url))
 
 
 def detail(content: str, url: str, expected_ids: set[str]) -> Page:

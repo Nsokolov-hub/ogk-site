@@ -23,13 +23,24 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.catalog import stock_quality
+from app.catalog import stock_scheduler as scheduler
 from app.catalog.models import Brand, BrandAlias, CompetitorOffer, Packaging, Product
 from app.catalog.normalize import brand_key, cas_or_none, clean_spaces, compact, parse_pack, split_pack_suffix
 from app.catalog.settings import DEFAULTS, get_setting, set_setting
-from app.catalog.stock_sources.base import Offer, Page, ParseChanged, PublicClient, Refused, check_answer
+from app.catalog.stock_sources.base import (
+    Offer,
+    Page,
+    ParseChanged,
+    PublicClient,
+    PublicTransport,
+    Refused,
+    TemporaryUnavailable,
+    check_answer,
+)
 from app.catalog.stock_sources.registry import FIRST as EXTRA_FIRST
 from app.catalog.stock_sources.registry import META as EXTRA_META
 from app.catalog.stock_sources.registry import NAMES as EXTRA_NAMES
@@ -64,7 +75,8 @@ def enabled() -> bool:
 
 def http_client() -> httpx.Client:
     """Replaced in tests with a client on a mock transport."""
-    return httpx.Client(timeout=40, follow_redirects=False,
+    return httpx.Client(timeout=httpx.Timeout(30, connect=8, read=25), follow_redirects=False,
+                        transport=PublicTransport(), trust_env=False,
                         headers={'User-Agent': settings.competitor_user_agent, 'Accept-Language': 'ru'})
 
 
@@ -80,16 +92,19 @@ _answer = check_answer
 
 def chimmed_manufacturers(page: str) -> list[str]:
     """Manufacturers of the warehouse list, from the page /products/storage (its data-letters-and-manufactors)."""
-    found = re.search(r"data-letters-and-manufactors='(.*?)'", page, re.S)
+    found = re.search(r"""data-letters-and-manufactors\s*=\s*(['"])(.*?)\1""", page, re.S)
     if not found:
         raise ParseChanged('chimmed: warehouse manufacturers missing')
-    letters = json.loads(html.unescape(found.group(1)))
+    letters = json.loads(html.unescape(found.group(2)))
     if not isinstance(letters, dict) or any(not isinstance(groups, list) or
                                            any(not isinstance(group, list) or
                                                any(not isinstance(name, str) for name in group)
                                                for group in groups) for groups in letters.values()):
         raise ParseChanged('chimmed: invalid manufacturers')
-    return [name for groups in letters.values() for group in groups for name in group if isinstance(name, str)]
+    names = [name.strip() for groups in letters.values() for group in groups for name in group if name.strip()]
+    if not names:
+        raise ParseChanged('chimmed: empty warehouse directory')
+    return names
 
 
 def chimmed_body(maker: str, letter: str, page: int) -> dict[str, Any]:
@@ -97,6 +112,24 @@ def chimmed_body(maker: str, letter: str, page: int) -> dict[str, Any]:
     return {'type': 'storage', 'filterStorage': True, 'filterPromo': False, 'filterManufactor': maker,
             'filterSubType': '', 'subType': '', 'letter': letter, 'otherType': '',
             'pagination': {'currentPage': 1, 'perPage': page}}
+
+
+def chimmed_link(value: str, identifier: str) -> str:
+    """Accept a bare slug, a path or a canonical card. Never append a second prefix or ID."""
+    fallback = f'{CHIMMED}/products/storage'
+    try:
+        target = urlsplit(value.strip())
+    except ValueError:
+        return fallback
+    if (target.netloc or target.scheme) and f'{target.scheme}://{target.netloc}' != CHIMMED:
+        return fallback
+    slug = target.path.strip('/').removeprefix('products/')
+    match = re.fullmatch(r'([a-zA-Z0-9_-]+?)(?:-id=([0-9]+))?', slug)
+    if not match or match[1] in {'storage', 'load'} or not re.fullmatch('[0-9]+', identifier):
+        return fallback
+    if match[2] and match[2] != identifier:
+        return fallback
+    return f'{CHIMMED}/products/{match[1]}-id={identifier}'
 
 
 def chimmed_stock(data: dict[str, Any]) -> Page:
@@ -120,10 +153,10 @@ def chimmed_stock(data: dict[str, Any]) -> Page:
             continue
         if not number or not row.get('id'):
             continue
-        slug = str(row.get('url') or '').strip('/')
+        link = chimmed_link(str(row.get('url') or ''), str(row['id']))
         out.offers.append(Offer(external_id=str(row['id']), brand_name=clean_spaces(str(row.get('manufactorName') or '')),
                          catalog_number=number, name=clean_spaces(str(row.get('name') or '')).strip('"; .')[:500],
-                         url=f'{CHIMMED}/products/{slug}-id={row["id"]}' if slug else f'{CHIMMED}/products/storage',
+                         url=link,
                          cas=cas_or_none(row.get('cas')), pack=clean_spaces(str(row.get('packing') or '')) or None,
                          price=clean_spaces(str(row.get('price') or '')) or None))
     return out
@@ -147,10 +180,15 @@ def chimmed_page(client: httpx.Client, task: dict[str, Any], wanted: Callable[[s
     if not isinstance(data, dict) or 'totalPages' not in data:
         raise ParseChanged('chimmed: warehouse pagination missing')
     out = chimmed_stock(data)
+    if not out.offers and not out.unavailable_ids:
+        out.incomplete = out.incomplete or 'empty_warehouse_page'
     if number != 1:
         return out
     pages = int(data.get('totalPages') or 1)
-    letters = [str(x) for x in ((data.get('filters') or {}).get('firstLettersProducts') or [])]
+    filters = data.get('filters') or {}
+    if not isinstance(filters, dict) or not isinstance(filters.get('firstLettersProducts') or [], list):
+        raise ParseChanged('chimmed: invalid warehouse filters')
+    letters = [str(x) for x in (filters.get('firstLettersProducts') or [])]
     if pages >= CHIMMED_PAGES and not letter and letters:
         out.tasks = [{**task, 'letter': x, 'page': 1} for x in letters]
     else:
@@ -256,10 +294,20 @@ def stock_sources(db: Session) -> list[str]:
     return _stock_sources(get_setting(db, 'competitor_stock') or {})
 
 
+def authorized_feed_sources(db: Session) -> list[str]:
+    config = get_setting(db, 'competitor_stock') or {}
+    return list(dict.fromkeys(source for source in config.get('authorized_feed_sources') or () if source in META))
+
+
+def evidence_sources(db: Session) -> list[str]:
+    return list(dict.fromkeys([*stock_sources(db), *authorized_feed_sources(db)]))
+
+
 def source_metadata(db: Session) -> dict[str, dict[str, Any]]:
     config = get_setting(db, 'competitor_stock') or {}
     selected = set(config.get('sources') or ())
     scheduled = set(_stock_sources(config))
+    approved_feeds = set(authorized_feed_sources(db))
     each: dict[str, dict[str, Any]] = {}
     for source, meta in META.items():
         status = meta['status']
@@ -273,7 +321,7 @@ def source_metadata(db: Session) -> dict[str, dict[str, Any]]:
                 status = mode = 'paused'
                 reason = _PAUSE_REASONS.get(source, 'Автоматическая проверка остатков приостановлена.')
         each[source] = {**meta, 'status': status, 'reason': reason, 'stock_mode': mode,
-                        'stock_enabled': enabled() and source in scheduled}
+                        'stock_enabled': enabled() and source in scheduled, 'feed_enabled': source in approved_feeds}
     return each
 
 
@@ -354,14 +402,12 @@ def match(db: Session, offers: list[tuple[Offer, str]]) -> dict[int, tuple[str, 
     by_product: dict[str, list[Packaging]] = defaultdict(list)
     candidates: dict[str, Product] = {}
     for brand_id, wanted in by_brand.items():
-        for pack in db.scalars(
-                select(Packaging)
+        for pack, product in db.execute(
+                select(Packaging, Product)
                 .join(Product, Product.id == Packaging.product_id)
                 .where(Product.brand_id == brand_id, Packaging.catalog_number_norm.in_(wanted))):
             packs[(brand_id, str(pack.catalog_number_norm))].append(pack)
-            product = db.get(Product, pack.product_id)
-            if product:
-                candidates[product.id] = product
+            candidates[product.id] = product
         for product in db.scalars(select(Product).where(Product.brand_id == brand_id,
                                                         Product.catalog_number_norm.in_(wanted))):
             products[(brand_id, product.catalog_number_norm)] = product
@@ -384,17 +430,21 @@ def match(db: Session, offers: list[tuple[Offer, str]]) -> dict[int, tuple[str, 
                         _pack_agrees(offer, pack, exact_sku=True):
                     out[i] = (product.id, pack.id)
             continue  # An ambiguous fixed SKU must not fall through to a generic product match.
-        product = next((products[(brand_id, n)] for n in numbers if (brand_id, n) in products), None)
-        if not product or not _cas_agrees(offer, product):
+        matched_products = {products[(brand_id, n)].id: products[(brand_id, n)]
+                            for n in numbers if (brand_id, n) in products}
+        if len(matched_products) != 1:
             continue
-        fixed = approved[product.id]
+        matched_product = next(iter(matched_products.values()))
+        if not _cas_agrees(offer, matched_product):
+            continue
+        fixed = approved[matched_product.id]
         if not fixed:
-            if not by_product[product.id]:
-                out[i] = (product.id, None)
+            if not by_product[matched_product.id]:
+                out[i] = (matched_product.id, None)
         else:
             compatible = [pack for pack in fixed if _pack_agrees(offer, pack, exact_sku=False)]
             if len(compatible) == 1:
-                out[i] = (product.id, compatible[0].id)
+                out[i] = (matched_product.id, compatible[0].id)
     return out
 
 
@@ -446,17 +496,34 @@ def evidence_floors(db: Session) -> dict[str, datetime]:
             for source, stamp in (get_setting(db, 'competitor_evidence_since') or {}).items()}
 
 
-def fresh_offers(db: Session, now: datetime | None = None):
-    """One freshness rule for flags, admin, CRM lookup and request snapshots."""
-    cutoff = (now or utcnow()) - fresh_delta(db)
+def _observations(db: Session, cutoff: datetime):
     query = select(CompetitorOffer).where(
-        CompetitorOffer.source.in_(stock_sources(db)),
+        or_(and_(CompetitorOffer.source.in_(stock_sources(db)), stock_quality.web_observation()),
+            and_(CompetitorOffer.source.in_(authorized_feed_sources(db)),
+                 CompetitorOffer.integration == 'authorized_feed')),
         CompetitorOffer.seen_at > cutoff,
         or_(CompetitorOffer.stock_updated_at.is_(None), CompetitorOffer.stock_updated_at > cutoff),
         or_(CompetitorOffer.quantity.is_(None), CompetitorOffer.quantity > 0))
     for source, floor in evidence_floors(db).items():
         query = query.where(or_(CompetitorOffer.source != source, CompetitorOffer.seen_at >= floor))
     return query
+
+
+def fresh_offers(db: Session, now: datetime | None = None):
+    """One freshness rule for flags, admin, CRM lookup and request snapshots."""
+    return _observations(db, (now or utcnow()) - fresh_delta(db))
+
+
+def history_delta(db: Session) -> timedelta:
+    """Keep exact sourcing leads through an outage without extending any availability deadline."""
+    return max(keep_delta(db), timedelta(days=30))
+
+
+def recheck_offers(db: Session, now: datetime):
+    recent = _observations(db, now - history_delta(db))
+    current = fresh_offers(db, now).with_only_columns(CompetitorOffer.id)
+    return recent.where(CompetitorOffer.packaging_id.is_not(None), CompetitorOffer.product_id.is_not(None),
+                        CompetitorOffer.id.not_in(current))
 
 
 def offer_valid_until(db: Session, offer: CompetitorOffer, keep: timedelta | None = None,
@@ -502,133 +569,329 @@ def _refresh_flags(db: Session, now: datetime, product_ids: set[str] | None = No
     return gone
 
 
-def save(db: Session, source: str, offers: list[Offer], brands: Brands, now: datetime) -> tuple[int, int]:
+def _identity_agrees(row: CompetitorOffer, offer: Offer) -> bool:
+    if brand_key(row.brand_name) != brand_key(offer.brand_name) or \
+            compact(row.catalog_number) != compact(offer.catalog_number):
+        return False
+    if row.cas and offer.cas and cas_or_none(row.cas) != cas_or_none(offer.cas):
+        return False
+    if row.pack and offer.pack:
+        old, new = _pack_size(row.pack), _pack_size(offer.pack)
+        return old == new if old and new else compact(row.pack) == compact(offer.pack)
+    return True
+
+
+def save(db: Session, source: str, offers: list[Offer], brands: Brands, now: datetime, *,
+         page: Page | None = None, run_started: datetime | None = None,
+         integration: str = 'public_web') -> tuple[int, int]:
     """(offers kept, offers matched to our products); matched products are «В наличии» at once."""
+    if integration == 'authorized_feed' and source not in authorized_feed_sources(db):
+        raise ValueError('Для поставщика не включена авторизованная выгрузка')
     # A connector's mistake must not publish an empty SKU, zero stock, external URL or conflicting variant.
-    rejected = {o.external_id for o in offers if not _valid_offer(source, o)}
-    identities: dict[str, set[tuple[str, str, str]]] = defaultdict(set)
+    valid: list[Offer] = []
+    rejected: list[str] = []
+    zero: dict[str, Offer] = {}
     for offer in offers:
+        if _valid_offer(source, offer):
+            valid.append(offer)
+        elif type(offer.quantity) is int and offer.quantity == 0 and _valid_offer(source, offer, allow_zero=True):
+            zero[offer.external_id] = offer
+        else:
+            rejected.append(str(offer.external_id)[:100])
+    if rejected:
+        stock_quality.invalid_rows(db, source, rejected, now, 'invalid_supplier_row')
+        if page:
+            page.incomplete = page.incomplete or 'invalid_supplier_row'
+    identities: dict[str, set[tuple[str, str, str, str | None]]] = defaultdict(set)
+    quantities: dict[str, set[int]] = defaultdict(set)
+    prices: dict[str, set[str]] = defaultdict(set)
+    for offer in valid:
         identities[offer.external_id].add((brand_key(offer.brand_name), compact(offer.catalog_number),
-                                           clean_spaces(offer.pack).casefold()))
-    ambiguous = {key for key, values in identities.items() if len(values) > 1}
-    unique = list({o.external_id: o for o in offers if o.external_id not in rejected}.values())
+                                           clean_spaces(offer.pack).casefold(), cas_or_none(offer.cas)))
+        if offer.quantity is not None:
+            quantities[offer.external_id].add(offer.quantity)
+        if offer.price:
+            prices[offer.external_id].add(clean_spaces(offer.price))
+    ambiguous = {key for key, values in identities.items() if len(values) > 1 or
+                 len(quantities[key]) > 1 or len(prices[key]) > 1}
+    unique = list({offer.external_id: offer for offer in valid if offer.external_id not in zero}.values())
     branded = [(o, brands.find(o.brand_name)) for o in unique]
     known: list[tuple[Offer, str]] = [(o, b) for o, b in branded
                                      if b and not o.review_only and o.external_id not in ambiguous]
     ours = {known[i][0].external_id: found for i, found in match(db, known).items()}
     existing = {row.external_id: row for row in db.scalars(select(CompetitorOffer).where(
-        CompetitorOffer.source == source, CompetitorOffer.external_id.in_([o.external_id for o in offers])))}
-    hits = 0
+        CompetitorOffer.source == source, CompetitorOffer.external_id.in_([*zero, *(o.external_id for o in unique)]))
+        .with_for_update())}
+    hits = kept = 0
     products = {row.product_id for row in existing.values() if row.product_id}
-    for key in rejected:
-        if key in existing:
-            db.delete(existing[key])
+    negative = [existing[key] for key, offer in zero.items() if key in existing and
+                as_utc(existing[key].seen_at) <= now and _identity_agrees(existing[key], offer)]
+    if stock_quality.block_withdrawals(db, source, negative, now, run_started):
+        if page:
+            page.incomplete = 'mass_negative_stock'
+    else:
+        for negative_row in negative:
+            stock_quality.remove(db, negative_row, 'withdrawn', now)
+    changed: list[tuple[CompetitorOffer, dict[str, Any] | None]] = []
     for offer, brand_id in branded:
         product_id, pack_id = ours.get(offer.external_id) or (None, None)
         row = existing.get(offer.external_id)
+        before = stock_quality.snapshot(row) if row is not None else None
+        observed = min(now, as_utc(offer.stock_updated_at)) if offer.stock_updated_at else now
+        if row is not None and (as_utc(row.seen_at) > now or observed < min(as_utc(row.seen_at),
+                                as_utc(row.stock_updated_at) if row.stock_updated_at else as_utc(row.seen_at))):
+            # A late response or an older supplier file cannot undo a newer observation.
+            continue
+        same_identity = row is None or _identity_agrees(row, offer)
+        if row is not None and row.identity_confirmed and (not same_identity or offer.external_id in ambiguous or
+                                                           offer.review_only):
+            stock_quality.invalid_rows(db, source, [offer.external_id], now, 'conflicting_supplier_identity')
+            if page:
+                page.incomplete = page.incomplete or 'conflicting_supplier_identity'
+            continue
+        if row is not None and row.identity_confirmed and row.packaging_id and row.pack and not offer.pack and not pack_id:
+            stock_quality.invalid_rows(db, source, [offer.external_id], now, 'missing_confirmed_pack')
+            if page:
+                page.incomplete = page.incomplete or 'missing_confirmed_pack'
+            continue
         if row is None:
             row = CompetitorOffer(source=source, external_id=offer.external_id, first_seen_at=now)
             db.add(row)
+        elif not same_identity:
+            # A review-only row is allowed to be corrected; never carry values across two distinct SKUs.
+            row.last_quantity = row.last_quantity_at = row.price = row.price_at = None
+            row.price_amount = row.price_currency = None
+        elif row.last_quantity is None and row.quantity is not None:
+            row.last_quantity, row.last_quantity_at = row.quantity, row.seen_at
+        if row.price and row.price_at is None:
+            row.price_at = row.seen_at
         row.brand_name, row.brand_id = offer.brand_name[:250], brand_id
         row.catalog_number, row.catalog_number_norm = offer.catalog_number[:150], compact(offer.catalog_number)[:150]
-        row.name, row.cas, row.pack = offer.name or offer.catalog_number, offer.cas, (offer.pack or None)
-        row.quantity, row.price, row.url = offer.quantity, (offer.price or '')[:60] or None, offer.url[:500]
+        row.name = (offer.name or offer.catalog_number)[:500]
+        row.cas = cas_or_none(offer.cas) or (row.cas if same_identity else None)
+        row.pack = offer.pack or (row.pack if same_identity else None)
+        row.url = offer.url
+        quantity_blocked = stock_quality.set_quantity(db, row, offer.quantity, observed)
+        price_blocked = stock_quality.set_price(db, row, offer.price, observed)
+        if page and page.incomplete is None and (price_blocked or quantity_blocked):
+            page.incomplete = 'price_anomaly' if price_blocked else 'quantity_anomaly'
         row.stock_updated_at = offer.stock_updated_at
+        row.integration = integration
         row.identity_confirmed = not offer.review_only and offer.external_id not in ambiguous
         row.product_id, row.packaging_id, row.seen_at = product_id, pack_id, now
+        changed.append((row, before))
+        kept += 1
         if product_id:
             hits += 1
             products.add(product_id)
     db.flush()
+    for row, before in changed:
+        after = stock_quality.snapshot(row)
+        if before is None or stock_quality.material(before) != stock_quality.material(after):
+            stock_quality.record(db, source, row.external_id, 'created' if before is None else 'updated', now,
+                                 before=before, after=after)
     from app.catalog.stock_names import restore_names
 
     restore_names(db, products)
     _refresh_flags(db, now, products)
-    return len(unique), hits
+    return kept, hits
 
 
-def _valid_offer(source: str, offer: Offer) -> bool:
+def _valid_offer(source: str, offer: Offer, *, allow_zero: bool = False) -> bool:
+    if any(not isinstance(value, str) for value in (offer.external_id, offer.brand_name, offer.catalog_number,
+                                                   offer.name, offer.url)) or any(
+            value is not None and not isinstance(value, str) for value in (offer.cas, offer.pack, offer.price)):
+        return False
+    if offer.stock_updated_at is not None and not isinstance(offer.stock_updated_at, datetime):
+        return False
     if not clean_spaces(offer.external_id) or not clean_spaces(offer.name or offer.catalog_number):
         return False
     if not offer.review_only and not all(clean_spaces(value) for value in (offer.catalog_number, offer.brand_name)):
         return False
-    if len(offer.external_id) > 100 or len(offer.catalog_number) > 150 or len(offer.pack or '') > 120:
+    if len(offer.external_id) > 100 or len(offer.url) > 500 or len(offer.catalog_number) > 150 or len(offer.pack or '') > 120:
         return False
     if offer.quantity is not None and (not isinstance(offer.quantity, int) or
-                                       isinstance(offer.quantity, bool) or offer.quantity <= 0):
+                                       isinstance(offer.quantity, bool) or
+                                       not (0 if allow_zero else 1) <= offer.quantity <= 2_147_483_647):
         return False
-    parsed = urlsplit(offer.url)
+    if any(char.isspace() or char in '\\<>"' for char in offer.url):
+        return False
+    try:
+        parsed = urlsplit(offer.url)
+    except ValueError:
+        return False
     origin = META.get(source, {}).get('origin')
     return bool(parsed.scheme in ('https', 'http') and parsed.netloc and not parsed.username and
                 not parsed.password and (not origin or f'{parsed.scheme}://{parsed.netloc}' == origin))
 
 
-def save_page(db: Session, source: str, page: Page, brands: Brands, now: datetime) -> tuple[int, int]:
+def save_page(db: Session, source: str, page: Page, brands: Brands, now: datetime, *,
+              run_started: datetime | None = None, integration: str = 'public_web') -> tuple[int, int]:
     """Withdraw explicit negatives even during an incomplete crawl; a negative wins over a duplicate positive."""
+    if integration == 'authorized_feed' and source not in authorized_feed_sources(db):
+        raise ValueError('Для поставщика не включена авторизованная выгрузка')
     unavailable = {value for value in page.unavailable_ids if isinstance(value, str) and 0 < len(value) <= 100}
+    if any(not isinstance(value, str) or not 0 < len(value) <= 100 for value in page.unavailable_ids):
+        stock_quality.invalid_rows(db, source, [], now, 'invalid_unavailable_id')
+        page.incomplete = page.incomplete or 'invalid_unavailable_id'
     affected: set[str] = set()
     if unavailable:
         old = list(db.scalars(select(CompetitorOffer).where(
-            CompetitorOffer.source == source, CompetitorOffer.external_id.in_(unavailable))))
+            CompetitorOffer.source == source, CompetitorOffer.external_id.in_(unavailable),
+            CompetitorOffer.seen_at <= now).with_for_update()))
         affected = {row.product_id for row in old if row.product_id}
-        for row in old:
-            db.delete(row)
+        if stock_quality.block_withdrawals(db, source, old, now, run_started):
+            page.incomplete = 'mass_negative_stock'
+        else:
+            for row in old:
+                stock_quality.remove(db, row, 'withdrawn', now)
         db.flush()
-    kept, hits = save(db, source, [offer for offer in page.offers if offer.external_id not in unavailable], brands, now)
+    positives = [offer for offer in page.offers
+                 if not isinstance(offer.external_id, str) or offer.external_id not in unavailable]
+    kept, hits = save(db, source, positives, brands, now, page=page, run_started=run_started,
+                     integration=integration)
     if affected:
         _refresh_flags(db, now, affected)
     return kept, hits
 
 
-def settle(db: Session, now: datetime, finished: Iterable[str], started: datetime) -> int:
-    """A site checked to the end forgets what it did not show again; any offer older than ``keep_days`` is
-    dropped; products without a fresh matched offer are no longer «В наличии». Returns the products that left."""
+def record_empty_result(db: Session, source: str, now: datetime, started: datetime) -> None:
+    rows = list(db.scalars(select(CompetitorOffer).where(CompetitorOffer.source == source,
+                                                         CompetitorOffer.seen_at < started,
+                                                         stock_quality.web_observation())))
+    if not stock_quality.block_disappearance(db, source, rows, now, started):
+        stock_quality.invalid_rows(db, source, [], now, 'no_positive_stock_evidence')
+
+
+def settle(db: Session, now: datetime, finished: Iterable[str], started: datetime, *,
+           blocked_sources: dict[str, str] | None = None) -> int:
+    """A site checked to the end forgets what it did not show again; older exact matches remain private leads for a limited time;
+    products without a fresh matched offer are no longer «В наличии». Returns the products that left."""
     cutoff = now - keep_delta(db)
+    broken = get_setting(db, 'competitor_broken_links') or {}
+    if broken:
+        retained = {url: stamp for url, stamp in broken.items() if as_utc(datetime.fromisoformat(stamp)) > cutoff}
+        if retained != broken:
+            set_setting(db, 'competitor_broken_links', retained)
     for source in finished:
-        db.execute(delete(CompetitorOffer).where(CompetitorOffer.source == source, CompetitorOffer.seen_at < started)
-                   .execution_options(synchronize_session='fetch'))
+        missing = list(db.scalars(select(CompetitorOffer).where(CompetitorOffer.source == source,
+                                                               CompetitorOffer.seen_at < started,
+                                                               stock_quality.web_observation()).with_for_update()))
+        if stock_quality.block_disappearance(db, source, missing, now, started):
+            if blocked_sources is not None:
+                blocked_sources[source] = 'empty_or_mass_disappearance'
+            continue
+        for row in missing:
+            stock_quality.remove(db, row, 'missing', now)
+        db.flush()
     # A newly fetched but explicitly old list remains private evidence for review. Its declared date still makes
     # it ineligible in fresh_offers; retention is measured since we last saw the record rather than its old date.
-    db.execute(delete(CompetitorOffer).where(or_(CompetitorOffer.seen_at <= cutoff,
-                                               CompetitorOffer.quantity <= 0))
-               .execution_options(synchronize_session='fetch'))
+    expired = select(CompetitorOffer).where(or_(
+        CompetitorOffer.seen_at <= now - history_delta(db),
+        (CompetitorOffer.seen_at <= cutoff) & or_(CompetitorOffer.product_id.is_(None),
+                                                   CompetitorOffer.packaging_id.is_(None)),
+        CompetitorOffer.quantity <= 0))
+    while rows := list(db.scalars(expired.limit(500).with_for_update())):
+        for row in rows:
+            stock_quality.remove(db, row, 'expired', now)
+        db.flush()
     return _refresh_flags(db, now)
 
 
 # ── the check, in turns ──
 
+# Shared across discovery/refresh and their administrative commands.
+lock_commands = scheduler.lock_commands
+run_history = scheduler.history
+
+
 def due(db: Session, now: datetime | None = None) -> bool:
-    if not enabled():
-        return False
-    if get_setting(db, 'competitor_run'):
-        return True
-    if not stock_sources(db):
-        return False
-    every = timedelta(days=float((get_setting(db, 'competitor_stock') or {}).get('every_days') or 3))
-    last = (get_setting(db, 'competitor_results') or {}).get('finishedAt')
-    return not last or (now or utcnow()) - datetime.fromisoformat(last) >= every
+    return enabled() and scheduler.can_progress(db, 'discovery', stock_sources(db), now or utcnow())
 
 
 def active(db: Session) -> bool:
-    return enabled() and bool(get_setting(db, 'competitor_run'))
+    return enabled() and bool(get_setting(db, 'competitor_run')) and due(db)
 
 
-def request_run(db: Session) -> bool:
-    if get_setting(db, 'competitor_run') or not stock_sources(db):
+def _command_sources(db: Session, source: str | None, lane: str) -> list[str]:
+    if lane == 'refresh':
+        from app.catalog.stock_refresh import configured
+
+        candidates = configured(db)
+    elif lane == 'discovery':
+        candidates = stock_sources(db)
+    else:
+        return []
+    return [candidate for candidate in candidates if source is None or source == candidate]
+
+
+def request_run(db: Session, source: str | None = None, lane: str = 'discovery') -> bool:
+    # A deliberate request for one source may acknowledge a previous access refusal. A global check does not.
+    return enabled() and scheduler.command(db, _command_sources(db, source, lane), lane,
+                                           cancel=False, acknowledge=source is not None)
+
+
+def cancel_run(db: Session, source: str | None = None, lane: str = 'discovery') -> bool:
+    if lane not in scheduler.RUN_KEYS:
         return False
-    result = get_setting(db, 'competitor_results') or {}
-    set_setting(db, 'competitor_results', {**result, 'finishedAt': None,
-                                          'sources': previous_source_results(result, ())})
-    return True
+    return scheduler.command(db, [source] if source else list(META), lane, cancel=True, acknowledge=False)
 
 
-def start(db: Session, now: datetime) -> dict[str, Any]:
-    sources = stock_sources(db)
+def start(db: Session, now: datetime, sources: list[str] | None = None) -> dict[str, Any]:
+    sources = stock_sources(db) if sources is None else sources
     return {'startedAt': now.isoformat(), 'queue': [dict(FIRST[s]) for s in sources],
             'scheduled': {s: [json.dumps(FIRST[s], sort_keys=True)] for s in sources},
             'stats': {s: {'pages': 0, 'offers': 0, 'matched': 0, 'errors': 0, 'truncated': 0, 'refused': None,
                           'incomplete': None}
                       for s in sources}}
+
+
+def prepare_run(db: Session, lane: str, candidates: list[str], now: datetime,
+                build: Callable[[Session, datetime, list[str] | None], dict[str, Any]]) -> dict[str, Any]:
+    command = scheduler.take_commands(db, lane)
+    saved = get_setting(db, scheduler.RUN_KEYS[lane])
+    states = scheduler.state(db)
+    requested = [source for source in command.get('requested', []) if source in candidates and
+                 not states.get(source, {}).get('manual_required')]
+    if saved:
+        run = prune_run(saved, candidates)
+        pending = {task['s'] for task in run['queue']}
+        scheduled = scheduler.due_sources(db, candidates, lane, now)
+        scheduled = [source for source in scheduled if source not in run['stats'] or
+                     run['stats'][source].get('completed_at')]
+        fresh = [source for source in dict.fromkeys([*requested, *scheduled]) if source not in pending]
+        if fresh:
+            added = build(db, now, fresh)
+            run['queue'].extend(added['queue'])
+            run['scheduled'].update(added['scheduled'])
+            for source, stats in added['stats'].items():
+                run['stats'][source] = {**stats, 'started_at': now.isoformat()}
+    else:
+        scheduled = scheduler.due_sources(db, candidates, lane, now)
+        sources = requested or scheduled
+        run = build(db, now, sources)
+    scheduler.apply_stops(run, command.get('cancelled', []), states)
+    return run
+
+
+def source_schedule_state(db: Session) -> dict[str, dict[str, Any]]:
+    now = utcnow()
+    states = scheduler.state(db)
+    config = get_setting(db, 'competitor_stock') or {}
+    result: dict[str, dict[str, Any]] = {source: dict(states.get(source, {})) for source in META}
+    for lane, field in [('discovery', 'next_discovery_at'), ('refresh', 'next_refresh_at')]:
+        candidates = set(_command_sources(db, None, lane)) if enabled() else set()
+        checks = get_setting(db, scheduler.RESULT_KEYS[lane]) or {}
+        run = get_setting(db, scheduler.RUN_KEYS[lane]) or {}
+        queued = {task['s'] for task in run.get('queue', [])} | set(scheduler.commands(db, lane).get('requested', []))
+        for source, row in result.items():
+            if source not in candidates or row.get('manual_required'):
+                row[field] = None
+                continue
+            next_at = now if source in queued else scheduler.next_regular(config, checks, source, lane, now)
+            retry_at = scheduler.stamp(row.get('retry_at'))
+            row[field] = max(now, next_at, retry_at or now).isoformat()
+    return result
 
 
 def _enqueue(run: dict[str, Any], source: str, tasks: list[dict[str, Any]]) -> None:
@@ -646,7 +909,8 @@ def _enqueue(run: dict[str, Any], source: str, tasks: list[dict[str, Any]]) -> N
         run['queue'].append(task)
 
 
-def _next_task(run: dict[str, Any], counts: dict[str, int], limit: int) -> dict[str, Any] | None:
+def _next_task(run: dict[str, Any], counts: dict[str, int], limit: int,
+               source_states: dict[str, dict[str, Any]] | None = None) -> dict[str, Any] | None:
     """Round-robin sources; a batch limit pauses work, never throws away discovered pages.
 
     A large catalogue must not monopolize the queue while other sources wait behind hundreds of its pages.
@@ -657,8 +921,9 @@ def _next_task(run: dict[str, Any], counts: dict[str, int], limit: int) -> dict[
     if last in sources:
         start_at = sources.index(last) + 1
         sources = sources[start_at:] + sources[:start_at]
+    now = utcnow()
     for source in sources:
-        if counts.get(source, 0) >= limit:
+        if counts.get(source, 0) >= limit or scheduler.blocked((source_states or {}).get(source, {}), now):
             continue
         for index, task in enumerate(run['queue']):
             if task['s'] == source:
@@ -669,17 +934,39 @@ def _next_task(run: dict[str, Any], counts: dict[str, int], limit: int) -> dict[
 
 
 def turn(sessions: sessionmaker[Session], seconds: float = TURN_SECONDS) -> dict[str, Any] | None:
-    """One turn of the check: pages until ``seconds`` run out; the last turn settles the stock. None — nothing to do."""
+    """One exclusive turn, checkpointing the data changes and remaining queue in the same transaction."""
+    with scheduler.turn_lock(sessions) as acquired:
+        return _turn(sessions, seconds) if acquired else None
+
+
+def _defer(run: dict[str, Any], task: dict[str, Any], stats: dict[str, Any], entry: dict[str, Any]) -> None:
+    source = task['s']
+    stats['temporary_errors'] = stats.get('temporary_errors', 0) + 1
+    if task.get('tries', 0) + 1 < ATTEMPTS and entry.get('failures', 0) < ATTEMPTS:
+        run['queue'].append({**task, 'tries': task.get('tries', 0) + 1})
+    else:
+        stats['errors'] += 1
+        stats['incomplete'] = entry.get('reason') or 'temporary_error'
+        run['queue'] = [pending for pending in run['queue'] if pending['s'] != source]
+
+
+def _public_client(client: httpx.Client, source: str, config: dict[str, Any]) -> PublicClient:
+    meta = META[source]
+    return PublicClient(client, str(meta['origin']), settings.competitor_user_agent, list(meta['paths']),
+                        pause_seconds=float(scheduler.policies(config, source)['pause_seconds']), pause=pause)
+
+
+def _turn(sessions: sessionmaker[Session], seconds: float) -> dict[str, Any] | None:
     with sessions.begin() as db:
         # Freshness must continue to expire even when crawling is off, blocked, not due or indefinitely incomplete.
         settle(db, utcnow(), [], utcnow())
         if not due(db):
             return None
-        saved = get_setting(db, 'competitor_run')
-        run = prune_run(saved, stock_sources(db)) if saved else start(db, utcnow())
+        run = prepare_run(db, 'discovery', stock_sources(db), utcnow(), start)
         set_setting(db, 'competitor_run', run)
-        pause_seconds = float((get_setting(db, 'competitor_stock') or {}).get('pause_seconds') or 2.0)
-        page_limit = int((get_setting(db, 'competitor_stock') or {}).get('max_pages_per_source') or 120)
+        config = get_setting(db, 'competitor_stock') or {}
+        source_states = scheduler.state(db)
+        page_limit = int(config.get('max_pages_per_source') or 120)
         brands = Brands(db)
     deadline = time.monotonic() + seconds
     first = True
@@ -687,26 +974,30 @@ def turn(sessions: sessionmaker[Session], seconds: float = TURN_SECONDS) -> dict
     with http_client() as client:
         clients: dict[str, PublicClient] = {}
         while run['queue'] and time.monotonic() < deadline:
-            task = _next_task(run, counts, max(1, page_limit))
+            task = _next_task(run, counts, max(1, page_limit), source_states)
             if task is None:
                 break
             source, stats = task['s'], run['stats'][task['s']]
             if stats['refused']:
                 continue
-            if not first:
+            pause_seconds = float(scheduler.policies(config, source)['pause_seconds'])
+            previous = scheduler.stamp(source_states.get(source, {}).get('last_attempt_at'))
+            if not first or previous and (utcnow() - previous).total_seconds() < pause_seconds:
                 pause(pause_seconds)
             first = False
+            temporary: TemporaryUnavailable | None = None
+            refusal: str | None = None
             try:
                 if source not in clients:
-                    meta = META[source]
-                    clients[source] = PublicClient(client, str(meta['origin']), settings.competitor_user_agent,
-                                                   list(meta['paths']))
-                    pause(pause_seconds)
+                    clients[source] = _public_client(client, source, config)
                 page = SOURCES[source](clients[source], task, lambda name: brands.find(name) is not None)  # type: ignore[arg-type]
                 if any(t.get('s') != source for t in page.tasks):
                     raise ParseChanged('cross-source task')
+            except TemporaryUnavailable as exc:
+                temporary = exc
+                event(logger, 'competitor_temporary_error', logging.WARNING, source=source, answer=str(exc))
             except Refused as exc:
-                reason = str(exc)
+                reason = refusal = str(exc)
                 if source in clients and reason in ('robots_disallow', 'path_not_allowed', 'redirect_loop', 'redirect_limit',
                               'redirect_requires_review', 'origin_not_allowed'):
                     # Skip this disallowed/broken link, without requesting it or erasing permitted sibling pages.
@@ -720,15 +1011,20 @@ def turn(sessions: sessionmaker[Session], seconds: float = TURN_SECONDS) -> dict
                 stats['incomplete'] = str(exc)[:200]
                 # One discontinued or incomplete card does not invalidate independent warehouse/category pages.
                 event(logger, 'competitor_parser_changed', logging.WARNING, source=source, error=str(exc)[:200])
+            except httpx.RequestError as exc:
+                temporary = TemporaryUnavailable(type(exc).__name__)
+                event(logger, 'competitor_temporary_error', logging.WARNING, source=source, answer=str(temporary))
             except (httpx.HTTPError, ValueError, KeyError) as exc:
                 if task.get('tries', 0) + 1 < ATTEMPTS:
                     run['queue'].append({**task, 'tries': task.get('tries', 0) + 1})
                 else:
                     stats['errors'] += 1
-                event(logger, 'competitor_page_failed', logging.WARNING, source=source, error=str(exc)[:200])
+                event(logger, 'competitor_page_failed', logging.WARNING, source=source, error=type(exc).__name__)
             else:
                 with sessions.begin() as db:
-                    kept, hits = save_page(db, source, page, brands, utcnow())
+                    kept, hits = save_page(db, source, page, brands, utcnow(),
+                                           run_started=datetime.fromisoformat(stats.get('started_at', run['startedAt'])))
+                    source_states[source] = scheduler.record_attempt(db, source, success=True)
                     _enqueue(run, source, page.tasks)
                     stats['pages'] += 1
                     stats['offers'] += kept
@@ -739,22 +1035,67 @@ def turn(sessions: sessionmaker[Session], seconds: float = TURN_SECONDS) -> dict
                     set_setting(db, 'competitor_run', run)
                 continue
             with sessions.begin() as db:
+                clients.pop(source, None)
+                if temporary:
+                    source_states[source] = scheduler.record_attempt(db, source, success=False,
+                        reason=str(temporary), temporary=True, retry_after=temporary.retry_after)
+                    _defer(run, task, stats, source_states[source])
+                else:
+                    source_states[source] = scheduler.record_attempt(db, source, success=False, reason=refusal)
                 set_setting(db, 'competitor_run', run)
+    with sessions.begin() as db:
+        result = finalize_ready(db, run, 'discovery')
     if run['queue']:
         return run
-    with sessions.begin() as db:
-        now = utcnow()
-        finished = [s for s, st in run['stats'].items() if not st['refused'] and not st['errors']
-                    and not st['truncated'] and not st.get('incomplete')]
-        gone = settle(db, now, finished, datetime.fromisoformat(run['startedAt']))
+    event(logger, 'competitor_checked', left=result.get('left', 0), **{s: st['matched'] for s, st in run['stats'].items()})
+    return result
+
+
+def finalize_ready(db: Session, run: dict[str, Any], lane: str) -> dict[str, Any]:
+    """Publish each source's final outcome promptly, even if another source is cooling down for days.
+
+    Ready sources have no remaining tasks. Reconciliation is scoped to the individual source's start time,
+    and any anomaly changes its completion flag before history is recorded. The next interval can start
+    while another source's durable queue remains deferred.
+    """
+    now = utcnow()
+    pending = {task['s'] for task in run['queue']}
+    ready = {source: stats for source, stats in run['stats'].items()
+             if source not in pending and not stats.get('completed_at')}
+    for source, stats in ready.items():
+        started = datetime.fromisoformat(stats.get('started_at', run['startedAt']))
+        if lane == 'discovery' and not any((stats.get('offers'), stats.get('refused'), stats.get('incomplete'),
+                                            stats.get('errors'), stats.get('truncated'))):
+            record_empty_result(db, source, now, started)
+            stats['incomplete'] = 'no_positive_stock_evidence'
+        complete = not any(stats.get(key) for key in ('refused', 'errors', 'truncated', 'incomplete'))
+        if lane == 'discovery' and complete:
+            blocked: dict[str, str] = {}
+            gone = settle(db, now, [source], started, blocked_sources=blocked)
+            run['left'] = run.get('left', 0) + gone
+            if source in blocked:
+                stats['incomplete'] = blocked[source]
+                complete = False
+        stats.update(completed_at=now.isoformat(), checked_at=now.isoformat(), started_at=started.isoformat(),
+                     complete=complete)
+    if ready and lane == 'discovery':
         products = _count_products(db)
-        previous = previous_source_results(get_setting(db, 'competitor_results') or {}, run['stats'])
-        result = {'startedAt': run['startedAt'], 'finishedAt': now.isoformat(), 'left': gone,
-                  'sources': {**previous, **{s: {**st, 'products': products.get(s, 0), 'complete': s in finished}
-                                            for s, st in run['stats'].items()}}}
-        set_setting(db, 'competitor_results', result)
-        set_setting(db, 'competitor_run', None)
-    event(logger, 'competitor_checked', left=gone, **{s: st['matched'] for s, st in run['stats'].items()})
+        for source, stats in ready.items():
+            stats['products'] = products.get(source, 0)
+    result_key, run_key = scheduler.RESULT_KEYS[lane], scheduler.RUN_KEYS[lane]
+    result = get_setting(db, result_key) or {}
+    if ready or not run['queue']:
+        previous = previous_source_results(result, ready)
+        result = {'startedAt': run['startedAt'], 'finishedAt': now.isoformat(),
+                  'sources': {**previous, **ready}}
+        if lane == 'discovery':
+            result['left'] = run.get('left', 0)
+        else:
+            result['scope'] = 'known_stock'
+        if ready:
+            scheduler.record_history(db, lane, {**run, 'stats': ready}, result)
+        set_setting(db, result_key, result)
+    set_setting(db, run_key, run if run['queue'] else None)
     return result
 
 
@@ -771,10 +1112,14 @@ def run_all(sessions: sessionmaker[Session]) -> dict[str, Any] | None:
     """The whole check at once (`cli competitors`): turns until the queue is empty."""
     result = None
     while True:
-        step = turn(sessions, seconds=3600)
+        step = turn(sessions, seconds=TURN_SECONDS)
         if step is None or 'finishedAt' in step:
             return step or result
         result = step
+        with sessions() as db:
+            if not due(db):
+                # Explicit cooldowns are durable. The CLI returns progress instead of busy-waiting on them.
+                return result
 
 
 # ── for the admin panel ──
@@ -790,12 +1135,14 @@ def status(db: Session) -> dict[str, Any]:
     in_stock = db.scalar(select(func.count()).select_from(Product).where(
         Product.supplier_stock, Product.supplier_stock_until > utcnow())) or 0
     review = db.scalar(select(func.count()).select_from(fresh_offers(db).where(
-        or_(CompetitorOffer.product_id.is_(None), CompetitorOffer.packaging_id.is_(None))).subquery())) or 0
+        or_(CompetitorOffer.product_id.is_(None), CompetitorOffer.packaging_id.is_(None),
+            CompetitorOffer.product_id.in_(select(Product.id).where(Product.status == 'moderation')))).subquery())) or 0
     return {'enabled': enabled(), 'settings': {**config, 'paused_sources': paused_sources(config)}, 'last': results or None,
             'running': {'startedAt': run['startedAt'], 'left': len(run['queue']), 'stats': run['stats']}
             if run and run['stats'] else None,
             'productsInStock': int(in_stock), 'pendingReview': int(review), 'names': NAMES,
-            'sources': source_metadata(db),
+            'sources': source_metadata(db), 'sourceState': source_schedule_state(db),
+            'history': run_history(db),
             'refresh': {'running': {'startedAt': refresh['startedAt'], 'left': len(refresh['queue']),
                                     'stats': refresh['stats']} if refresh and refresh['stats'] else None,
                         'last': get_setting(db, 'competitor_refresh_results') or None}}

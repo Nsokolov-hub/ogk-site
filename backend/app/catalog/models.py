@@ -253,6 +253,13 @@ class CompetitorOffer(Entity):
     # None — the site says «in stock» without a number.
     quantity: Mapped[int | None] = mapped_column(Integer)
     price: Mapped[str | None] = mapped_column(String(60))
+    # Latest explicit quantity, independent of whether the current stock observation stated a count.
+    last_quantity: Mapped[int | None] = mapped_column(Integer)
+    last_quantity_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Raw price remains the supplier's label. Numeric price/currency exist only when unambiguously parsed.
+    price_amount: Mapped[Decimal | None] = mapped_column(Numeric(20, 6))
+    price_currency: Mapped[str | None] = mapped_column(String(3))
+    price_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     url: Mapped[str] = mapped_column(String(500))
     product_id: Mapped[str | None] = mapped_column(ForeignKey('products.id', ondelete='SET NULL'), index=True)
     packaging_id: Mapped[str | None] = mapped_column(String(36))
@@ -262,6 +269,41 @@ class CompetitorOffer(Entity):
     stock_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # None predates source identity flags; False marks rows which the parser retained only as a review hint.
     identity_confirmed: Mapped[bool | None] = mapped_column(Boolean)
+    # Legacy rows are web observations. Approved file sources are enabled independently of crawling.
+    integration: Mapped[str | None] = mapped_column(String(20))
+
+
+class SupplierOfferChange(Entity):
+    """Private supplier evidence and review queue, retained independently of the current stock projection."""
+
+    __tablename__ = 'supplier_offer_changes'
+    __table_args__ = (Index('ix_supplier_offer_changes_source_time', 'source', 'observed_at'),
+                      Index('ix_supplier_offer_changes_state_time', 'state', 'observed_at'),
+                      Index('ix_supplier_offer_changes_source_external', 'source', 'external_id'))
+    source: Mapped[str] = mapped_column(String(20))
+    external_id: Mapped[str | None] = mapped_column(String(100))
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    kind: Mapped[str] = mapped_column(String(32))
+    state: Mapped[str] = mapped_column(String(16))
+    before: Mapped[dict[str, Any] | None] = mapped_column(Doc)
+    after: Mapped[dict[str, Any] | None] = mapped_column(Doc)
+    details: Mapped[dict[str, Any]] = mapped_column(Doc, default=dict)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolved_by: Mapped[str | None] = mapped_column(String(250))
+
+
+class SupplierFeedObservation(Entity):
+    """Current private catalog/price observation from a supplier-authorized machine-readable file."""
+
+    __tablename__ = 'supplier_feed_observations'
+    __table_args__ = (UniqueConstraint('source', 'external_id'),
+                      Index('ix_supplier_feed_observations_source_time', 'source', 'observed_at'))
+    source: Mapped[str] = mapped_column(String(20))
+    external_id: Mapped[str] = mapped_column(String(100))
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    raw: Mapped[dict[str, Any]] = mapped_column(Doc)
+    normalized: Mapped[dict[str, Any]] = mapped_column(Doc)
 
 
 class ProductCategory(Base):

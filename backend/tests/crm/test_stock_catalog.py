@@ -326,3 +326,51 @@ def test_stock_names_protect_existing_names_and_reject_unconfirmed_matches(sessi
         db.flush()
         assert restore_names(db) == []
         assert row.name_en == original
+
+
+def test_recheck_is_private_expired_exact_only_deduplicated_and_reversible(client, sessions):
+    now = utcnow()
+    with sessions.begin() as db:
+        for key in ['a', 'b', 'live', 'own', 'gone', 'draft']:
+            row, packs = product(db, key, own=key == 'own', status='draft' if key == 'draft' else 'published')
+            offer(db, key, row, packs[0], now, days=31 if key == 'gone' else 12)
+            if key == 'live':
+                offer(db, 'another-source', row, packs[0], now, source='labteh')
+            if key == 'a':
+                offer(db, 'same-pack', row, packs[0], now, days=10)
+                offer(db, 'missing-pack', row, None, now, days=10)
+    body = {'mode': 'recheck', 'limit': 1, 'source': 'chimmed'}
+    first = ask(client, body).json()
+    assert first['total'] == 2 and first['has_more']
+    assert first['sources'][next(i for i, s in enumerate(first['sources']) if s['id'] == 'chimmed')]['last_check']['last_seen_at']
+    a = first['items'][0]
+    assert a['product_id'] == 'a' and a['availability'] == 'unknown' and a['fresh'] is False
+    assert len(a['offers']) == 2 and 'import_candidate' not in a
+    second = ask(client, {**body, 'as_of': first['as_of'], 'cursor': first['next_cursor']}).json()
+    assert second['items'][0]['product_id'] == 'b' and not second['has_more']
+    assert ask(client, {**body, 'include_import': True}).status_code == 422
+    assert ask(client, {**body, 'selected_ids': ['a:a-pack-0']}).status_code == 422
+    assert ask(client, {**body, 'q': 'sku-b'}).json()['items'][0]['product_id'] == 'b'
+    assert ask(client).json()['total'] == 2
+    with sessions.begin() as db:
+        db.get(CompetitorOffer, 'b').seen_at = utcnow()
+    assert ask(client, body).json()['total'] == 1
+    assert ask(client).json()['total'] == 3
+
+
+def test_verified_procurement_data_is_visible_only_in_the_private_stock_catalog(client, sessions):
+    from decimal import Decimal
+
+    now = utcnow()
+    with sessions.begin() as db:
+        row, packages = product(db, 'internal-procurement')
+        evidence = offer(db, 'procurement', row, packages[0], now)
+        evidence.price = '12.34 RUB'
+        evidence.price_amount, evidence.price_currency, evidence.price_at = Decimal('12.34'), 'RUB', now
+        evidence.last_quantity, evidence.last_quantity_at = 7, now
+        snapshot = capture_stock(db, {'site_product_id': row.id, 'site_packaging_id': packages[0].id}, now)
+        assert snapshot['offers'] and 'price_amount' not in snapshot['offers'][0]
+    response = ask(client)
+    assert response.status_code == 200, response.text
+    evidence = response.json()['items'][0]['offers'][0]
+    assert evidence['price_amount'] == '12.34' and evidence['last_quantity'] == 7

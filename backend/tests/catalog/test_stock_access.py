@@ -132,3 +132,71 @@ def test_declared_root_is_not_a_wildcard_for_login_redirects():
         with pytest.raises(Refused, match='path_not_allowed'):
             public.get('https://source.test/')
     assert calls == ['/robots.txt', '/']
+
+
+def test_retry_after_http_date_and_plain_503_are_temporary_but_large_contact_forms_are_not_challenges():
+    from datetime import UTC, datetime
+
+    from app.catalog.stock_sources.base import TemporaryUnavailable, check_answer, retry_after_seconds
+
+    response = httpx.Response(503, headers={'Retry-After': 'Wed, 01 Jan 2030 00:01:00 GMT'}, text='unavailable')
+    assert retry_after_seconds(response, datetime(2030, 1, 1, tzinfo=UTC)) == 60
+    with pytest.raises(TemporaryUnavailable, match='503'):
+        check_answer(response)
+    ordinary = '<html><form action="/contact/"><div class="smartcaptcha"></div></form>' + 'catalog row ' * 500
+    assert check_answer(httpx.Response(200, text=ordinary,
+        request=httpx.Request('GET', 'https://supplier.example/catalog/'))).status_code == 200
+    with pytest.raises(Refused, match='captcha'):
+        check_answer(httpx.Response(403, text='<title>Captcha</title><form><div class="smartcaptcha"></div></form>'))
+
+
+def test_public_transport_rejects_private_dns_and_pins_public_destination(monkeypatch):
+    import socket
+
+    from app.catalog.stock_sources import base
+
+    calls = []
+
+    class PinnedTransport:
+        def __init__(self, **kwargs):
+            pass
+
+        def handle_request(self, request):
+            calls.append(request)
+            return httpx.Response(200)
+
+        def close(self):
+            pass
+
+    def resolver(address):
+        monkeypatch.setattr(base.socket, 'getaddrinfo', lambda *args, **kwargs: [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, '', (address, 443))])
+
+    monkeypatch.setattr(base.httpx, 'HTTPTransport', PinnedTransport)
+    resolver('127.0.0.1')
+    request = httpx.Request('GET', 'https://supplier.example/catalog/')
+    transport = base.PublicTransport()
+    with pytest.raises(Refused, match='non_public_address'):
+        transport.handle_request(request)
+    assert not calls
+    resolver('93.184.216.34')
+    transport.handle_request(request)
+    assert calls[0].url.host == '93.184.216.34'
+    assert calls[0].headers['host'] == 'supplier.example'
+    assert calls[0].extensions['sni_hostname'] == 'supplier.example'
+
+
+def test_response_limit_and_private_origin_reject_before_parsing():
+    calls = []
+
+    def handle(request):
+        calls.append(str(request.url))
+        return httpx.Response(404 if request.url.path == '/robots.txt' else 200, text='x' * 100)
+
+    with httpx.Client(transport=httpx.MockTransport(handle)) as client:
+        with pytest.raises(Refused, match='non_public_address'):
+            PublicClient(client, 'http://127.0.0.1', 'StockCheck', ['/catalog/'])
+        assert not calls
+        public = PublicClient(client, 'https://source.test', 'StockCheck', ['/catalog/'], max_bytes=50)
+        with pytest.raises(Refused, match='response_too_large'):
+            public.get('https://source.test/catalog/large/')

@@ -158,7 +158,7 @@ def _create(db: Session, brand: Brand, article: str, observations: list[Observat
     supported_names = [item.evidence.name for item in observations if item.cas == cas] if cas else names
     source_name = next((name for name in supported_names if _CYRILLIC.search(name)), None)
     name_en = next((name for name in supported_names if not _CYRILLIC.search(name)), f'{brand.name} {article}')
-    category = category_for(TARGET_ALIASES[brand.slug][0], source_name or name_en)
+    category = category_for(TARGET_ALIASES.get(brand.slug, (brand.name,))[0], source_name or name_en)
     listed, state = controlled.apply(register, name=name_en, cas=cas, synonyms=names, current=None, state=None)
     product = Product(brand_id=brand.id, catalog_number=article, catalog_number_norm=compact(article),
                       slug=unique_product_slug(db, brand.slug, article, name_en), name_en=name_en,
@@ -181,18 +181,21 @@ def _create(db: Session, brand: Brand, article: str, observations: list[Observat
     return product
 
 
-def ingest(db: Session, records: Iterable[Candidate], *, apply: bool = False) -> dict[str, Any]:
+def ingest(db: Session, records: Iterable[Candidate], *, apply: bool = False,
+           all_registered: bool = False) -> dict[str, Any]:
     """Plan or insert missing cards without modifying existing catalog records or supplier stock evidence."""
     postgres = db.get_bind().dialect.name == 'postgresql'
     if apply and postgres:
         db.execute(select(func.pg_advisory_xact_lock(_LOCK)))
-    brands = {brand.slug: brand for brand in db.scalars(select(Brand).where(
-        Brand.slug.in_(TARGET_ALIASES), Brand.merged_into_id.is_(None)))}
+    query = select(Brand).where(Brand.merged_into_id.is_(None))
+    if not all_registered:
+        query = query.where(Brand.slug.in_(TARGET_ALIASES))
+    brands = {brand.slug: brand for brand in db.scalars(query)}
     by_id = {brand.id: brand.slug for brand in brands.values()}
     aliases = Brands(db)
     outcomes = ('created', 'existing', 'conflicts', 'skipped', 'invalid')
     counts = dict.fromkeys(outcomes, 0)
-    per_brand = {slug: dict.fromkeys(outcomes, 0) for slug in TARGET_ALIASES}
+    per_brand = {slug: dict.fromkeys(outcomes, 0) for slug in sorted(set(TARGET_ALIASES) | set(brands))}
     results: list[dict[str, Any]] = []
 
     def report(outcome: str, slug: str | None, article: str, reason: str, **fields: Any) -> None:
@@ -227,7 +230,7 @@ def ingest(db: Session, records: Iterable[Candidate], *, apply: bool = False) ->
             continue
         base, observed_packs = identity
         if any(not_sold(brand_key(spelling), number, name)
-               for spelling in {row.brand, brand.name, *TARGET_ALIASES[slug]}
+               for spelling in {row.brand, brand.name, *TARGET_ALIASES.get(slug, ())}
                for number in {compact(article), compact(base)}):
             report('skipped', slug, article, 'not_sold', **fields)
             continue
@@ -260,7 +263,8 @@ def ingest(db: Session, records: Iterable[Candidate], *, apply: bool = False) ->
                'urls': sorted({item.evidence.url for item in items})}
         hits = {identifier: product for norm in norms for identifier, product in catalog.get(norm, {}).items()}
         own = {identifier: product for identifier, product in hits.items() if product.brand_id == brand.id}
-        channel = {'edqm', 'usp'} if slug == 'sigma-aldrich' else {'sigma-aldrich'}
+        channel = ({'edqm', 'usp'} if slug == 'sigma-aldrich' else
+                   {'sigma-aldrich'} if slug in ('edqm', 'usp') else set())
         related = set().union(*(incoming[norm] for norm in norms)) - {key}
         input_overlap = any(k[0] in channel and (len(group_cas[k]) != 1 or _same_or_uncertain_cas(cas_values, group_cas[k]))
                             for k in related)

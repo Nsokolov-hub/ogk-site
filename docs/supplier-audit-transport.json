@@ -1,0 +1,130 @@
+{
+  "started_at": "2027-01-01T14:12:33.549234+00:00",
+  "finished_at": "2027-01-01T14:12:37.916212+00:00",
+  "sample_only": true,
+  "sources": [
+    {
+      "source": "chimmed",
+      "name": "Химмед",
+      "url": "https://chimmed-new.ru/products/storage",
+      "registry_status": "supported",
+      "registry_reason": null,
+      "responses": [
+        {
+          "path": "/robots.txt",
+          "status": 200,
+          "media_type": "text/plain",
+          "retry_after": null
+        },
+        {
+          "path": "/products/storage",
+          "status": 200,
+          "media_type": "text/html",
+          "retry_after": null
+        },
+        {
+          "path": "/products/load",
+          "status": 200,
+          "media_type": "application/json",
+          "retry_after": null
+        }
+      ],
+      "requests": 3,
+      "sample_pages": 2,
+      "observations": 4,
+      "sample_fields": {
+        "brand_name": 4,
+        "catalog_number": 4,
+        "name": 4,
+        "cas": 4,
+        "pack": 4,
+        "price": 4,
+        "identity_candidate": 4
+      },
+      "discovered_tasks": 691,
+      "configured_paused": false,
+      "explicit_negative": 16,
+      "incomplete": null,
+      "truncated": 0,
+      "outcome": "observed",
+      "seconds": 4.366
+    },
+    {
+      "source": "labteh",
+      "name": "Лабтех",
+      "url": "https://labteh.com/catalog/khimicheskie-reaktivy/",
+      "registry_status": "supported",
+      "registry_reason": "Наличие только при явном подтверждении в сроке поставки",
+      "responses": [
+        {
+          "path": "/robots.txt",
+          "status": 200,
+          "media_type": "text/plain",
+          "retry_after": null
+        },
+        {
+          "path": "/catalog/khimicheskie-reaktivy/",
+          "status": 200,
+          "media_type": "text/html",
+          "retry_after": null
+        }
+      ],
+      "requests": 2,
+      "sample_pages": 1,
+      "observations": 1,
+      "sample_fields": {
+        "brand_name": 1,
+        "catalog_number": 1,
+        "name": 1,
+        "cas": 1,
+        "pack": 1,
+        "price": 1,
+        "identity_candidate": 1
+      },
+      "discovered_tasks": 6,
+      "configured_paused": false,
+      "explicit_negative": 19,
+      "incomplete": null,
+      "truncated": 0,
+      "outcome": "observed",
+      "seconds": 3.39
+    },
+    {
+      "source": "csdb",
+      "name": "Химические решения (ЦСДБ)",
+      "url": "https://www.csdb.ru/price/price_chem.pdf",
+      "registry_status": "review_only",
+      "registry_reason": "PDF: только СПБ; производитель и артикул требуют проверки менеджером",
+      "responses": [
+        {
+          "path": "/robots.txt",
+          "status": 200,
+          "media_type": "text/plain",
+          "retry_after": null
+        },
+        {
+          "path": "/price/price_chem.pdf",
+          "status": 200,
+          "media_type": "application/pdf",
+          "retry_after": null
+        }
+      ],
+      "requests": 2,
+      "sample_pages": 1,
+      "observations": 137,
+      "sample_fields": {
+        "name": 137,
+        "cas": 98,
+        "pack": 137,
+        "stock_updated_at": 137
+      },
+      "discovered_tasks": 0,
+      "configured_paused": false,
+      "explicit_negative": 0,
+      "incomplete": "manufacturer_and_article_require_manager_review",
+      "truncated": 0,
+      "outcome": "observed",
+      "seconds": 3.514
+    }
+  ]
+}

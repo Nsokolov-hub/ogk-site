@@ -175,11 +175,23 @@ def _competitors(args: argparse.Namespace) -> None:
         with SessionLocal() as db:
             print(json.dumps(competitors.status(db), ensure_ascii=False, default=str))
         return
+    if args.source and args.source not in competitors.META:
+        raise SystemExit('Неизвестный поставщик')
+    if args.cancel:
+        with SessionLocal.begin() as db:
+            cancelled = competitors.cancel_run(db, args.source, args.lane)
+        print(json.dumps({'cancelled': cancelled, 'source': args.source, 'lane': args.lane}))
+        return
     if not competitors.enabled():
         raise SystemExit('Проверка складов поставщиков выключена: COMPETITOR_STOCK_ENABLED=true в .env или продакшен')
+    if (args.source or args.queue_only or args.lane != 'discovery') and not args.now:
+        raise SystemExit('Для запуска по указанным параметрам требуется --now')
     if args.now:
         with SessionLocal.begin() as db:
-            competitors.request_run(db)
+            queued = competitors.request_run(db, args.source, args.lane)
+        if args.queue_only or args.lane == 'refresh':
+            print(json.dumps({'queued': queued, 'source': args.source, 'lane': args.lane}))
+            return
     print(json.dumps(competitors.run_all(SessionLocal), ensure_ascii=False, default=str))
     _refresh_storefront()
 
@@ -458,6 +470,10 @@ def main() -> None:
     command = commands.add_parser('competitors', help='наличие на складах всех настроенных поставщиков')
     command.add_argument('--now', action='store_true', help='не ждать срока, проверить сейчас')
     command.add_argument('--status', action='store_true', help='только показать последнюю проверку')
+    command.add_argument('--source', help='код одного поставщика')
+    command.add_argument('--lane', choices=('discovery', 'refresh'), default='discovery')
+    command.add_argument('--queue-only', action='store_true', help='поставить задачу в очередь, не ждать окончания')
+    command.add_argument('--cancel', action='store_true', help='запросить отмену очереди')
     command = commands.add_parser('assortment-crawl', help='обход публичного ассортимента для модерации')
     command.add_argument('checkpoint', help='новый или сохранённый файл обхода')
     command.add_argument('--sources', help='коды источников через запятую, по умолчанию из настроек каталога')

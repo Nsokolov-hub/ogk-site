@@ -6,7 +6,7 @@ removed before sending. The watchdog alerts the site's Telegram chat about failu
 
 import logging
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
@@ -14,7 +14,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.db import utcnow
+from app.core.db import as_utc, utcnow
 from app.core.logs import event
 
 logger = logging.getLogger('site.monitoring')
@@ -65,6 +65,57 @@ def check_parts(db: Session) -> dict[str, bool]:
     return parts
 
 
+def _stamp(value: Any) -> datetime | None:
+    try:
+        return as_utc(datetime.fromisoformat(value)) if isinstance(value, str) else None
+    except ValueError:
+        return None
+
+
+def supplier_problems(db: Session, now: datetime) -> list[tuple[str, str]]:
+    """Use durable per-source state, without sending supplier URLs or raw responses to Telegram."""
+    from app.catalog import competitors
+    from app.catalog.models import SupplierOfferChange
+    from app.catalog.settings import get_setting
+
+    if not competitors.enabled():
+        return []
+    config = get_setting(db, 'competitor_stock') or {}
+    state = get_setting(db, 'competitor_source_state') or {}
+    result = get_setting(db, 'competitor_results') or {}
+    refresh = get_setting(db, 'competitor_refresh_results') or {}
+    found = []
+    for source in competitors.stock_sources(db):
+        name = competitors.NAMES[source]
+        health = state.get(source, {})
+        if health.get('manual_required'):
+            found.append((f'supplier:{source}:manual', f'{name}: нужна ручная проверка доступа поставщика'))
+        elif health.get('failures', 0) >= 3:
+            found.append((f'supplier:{source}:failures', f'{name}: повторяющиеся ошибки проверки поставщика'))
+        policy = (config.get('source_policies') or {}).get(source, {})
+        last = result.get('sources', {}).get(source, {})
+        current = refresh.get('sources', {}).get(source, {})
+        if last.get('incomplete') or current.get('incomplete'):
+            found.append((f'supplier:{source}:incomplete', f'{name}: получена неполная информация, требуется проверка'))
+        confirmed = _stamp(health.get('last_success_at'))
+        checked = confirmed or _stamp(last.get('checked_at') or result.get('finishedAt'))
+        interval = timedelta(days=float(policy.get('every_days') or config.get('every_days') or 1))
+        if checked and now - checked > interval * 2:
+            found.append((f'supplier:{source}:stale', f'{name}: давно не завершалась проверка поставщика'))
+    for key, label in (('competitor_run', 'обход'), ('competitor_refresh_run', 'перепроверка')):
+        run = get_setting(db, key) or {}
+        queued = len(run.get('queue', []))
+        started = _stamp(run.get('startedAt'))
+        if queued and started and now - started > timedelta(days=2):
+            found.append((f'supplier:{key}:queue', f'{label} поставщиков длится более двух суток, задач: {queued}'))
+    pending = db.execute(select(SupplierOfferChange.source, func.count()).where(
+        SupplierOfferChange.state == 'pending').group_by(SupplierOfferChange.source)).all()
+    for source, count in pending:
+        name = competitors.NAMES.get(source, source)
+        found.append((f'supplier:{source}:quality', f'{name}: ожидают проверки изменения данных ({count})'))
+    return found
+
+
 class Watchdog:
     """Every few minutes in the worker: search down, the queue stuck, letters failing. One alert per hour each."""
 
@@ -98,6 +149,7 @@ class Watchdog:
             OutboxEvent.kind.not_like('crm.%'))) or 0
         if failed:
             found.append(('failed', f'за час не выполнено задач очереди: {failed} (письма, индекс)'))
+        found.extend(supplier_problems(db, now))
         return found
 
     def run(self, db: Session, send: Any) -> list[str]:

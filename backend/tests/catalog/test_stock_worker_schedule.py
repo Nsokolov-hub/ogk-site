@@ -109,7 +109,7 @@ def test_housekeeping_still_expires_evidence_when_collection_is_disabled(session
                                   pack='1 g', quantity=1)
         competitors.save(db, 'chimmed', [offer], competitors.Brands(db), utcnow())
         assert product.supplier_stock
-        db.execute(update(CompetitorOffer).values(seen_at=utcnow() - timedelta(days=20)))
+        db.execute(update(CompetitorOffer).values(seen_at=utcnow() - timedelta(days=31)))
     monkeypatch.setattr(settings, 'competitor_stock_enabled', False)
     worker.check_stock_turn(housekeeping=True)
     with sessions() as db:

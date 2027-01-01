@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorText } from '../api';
 import { useAuth } from '../auth';
 import { analyticsQuery, goalsSummary, type AnalyticsData, type MetrikaReport, type WebmasterReport } from '../yandex';
+import { SupplierManagement } from './SupplierManagement';
 import { Badge, Button, Empty, ErrorBox, formatDate, Loading, PageHeader, Panel, Tabs, useToast } from '../ui';
 
 type Period = '7' | '30' | '90';
@@ -383,6 +384,7 @@ export function Analytics() {
           </Empty>
         </Panel>
         <SupplierCheck admin={admin} />
+        {admin && <SupplierManagement />}
       </>
     );
   }
@@ -399,6 +401,7 @@ export function Analytics() {
       {d.metrika ? <Metrika m={d.metrika} admin={admin} period={Number(period)} /> : null}
       {d.webmaster ? <Webmaster w={d.webmaster} admin={admin} /> : null}
       <SupplierCheck admin={admin} />
+        {admin && <SupplierManagement />}
     </>
   );
 }

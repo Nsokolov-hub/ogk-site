@@ -5,7 +5,7 @@ import json
 import time
 from collections import Counter, deque
 from dataclasses import asdict, dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
@@ -15,9 +15,9 @@ import httpx
 from app.catalog import competitors
 from app.catalog.assortment_review import Candidate
 from app.catalog.assortment_sources import algimed, chimmed, dia_m, labteh, laverna, lenreactiv, nevareaktiv, skygen
-from app.catalog.stock_sources.base import ParseChanged, PublicClient, Refused
+from app.catalog.stock_sources.base import ParseChanged, PublicClient, Refused, TemporaryUnavailable
 from app.core.config import settings
-from app.core.db import utcnow
+from app.core.db import as_utc, utcnow
 
 BRANDS = tuple(chimmed.MAKERS)
 PATHS = {'labteh': labteh.PATHS, 'diam': dia_m.PATHS, 'chimmed': chimmed.PATHS,
@@ -168,10 +168,14 @@ def _run(path: Path, state: dict[str, Any], delay: float, limit: int | None) -> 
         state['updatedAt'] = now.isoformat()
         _save(path, state)
 
+    def ready(source: str) -> bool:
+        retry_at = state['reports'][source].get('retryAt')
+        return not retry_at or as_utc(datetime.fromisoformat(retry_at)) <= utcnow()
+
     with competitors.http_client() as client:
-        while any(queues.values()) and (limit is None or attempts < limit):
+        while any(queue and ready(source) for source, queue in queues.items()) and (limit is None or attempts < limit):
             for source, queue in queues.items():
-                if not queue or (limit is not None and attempts >= limit):
+                if not queue or not ready(source) or (limit is not None and attempts >= limit):
                     continue
                 task = queue[0]
                 attempts += 1
@@ -180,9 +184,25 @@ def _run(path: Path, state: dict[str, Any], delay: float, limit: int | None) -> 
                 try:
                     if source not in clients:
                         clients[source] = PublicClient(client, str(competitors.META[source]['origin']),
-                                                       settings.competitor_user_agent, list(PATHS[source]))
+                                                       settings.competitor_user_agent, list(PATHS[source]),
+                                                       pause_seconds=delay, pause=competitors.pause)
                         wait(source)
                     records, next_tasks, issue = _page(clients[source], task, brands)
+                except TemporaryUnavailable as exc:
+                    # Server-requested delays survive CLI invocations. Other sources remain eligible.
+                    report = state['reports'][source]
+                    now = utcnow()
+                    wait_seconds = max(exc.retry_after, 60 * 2 ** min(task.tries, 8))
+                    max_seconds = (datetime.max.replace(tzinfo=now.tzinfo) - now).total_seconds() - 1
+                    report['retryAt'] = (now + timedelta(seconds=min(wait_seconds, max_seconds))).isoformat()
+                    report['temporaryErrors'] = report.get('temporaryErrors', 0) + 1
+                    report['lastTemporaryReason'] = str(exc)
+                    clients.pop(source, None)
+                    if task.tries + 1 < competitors.ATTEMPTS:
+                        queue[0] = replace(task, tries=task.tries + 1)
+                        checkpoint(utcnow())
+                        continue
+                    _issue(state, task, str(exc), retryable=True)
                 except Refused as exc:
                     _issue(state, task, str(exc))
                     if source not in clients or str(exc) not in PAGE_REFUSALS:
@@ -203,6 +223,7 @@ def _run(path: Path, state: dict[str, Any], delay: float, limit: int | None) -> 
                         isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code >= 500)
                     _issue(state, task, str(exc).split('\n', 1)[0][:250], retryable=temporary)
                 else:
+                    state['reports'][source].pop('retryAt', None)
                     state['reports'][source]['pages'] += 1
                     state['records'].extend(asdict(record) for record in records)
                     if issue:

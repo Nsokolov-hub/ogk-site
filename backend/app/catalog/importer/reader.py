@@ -34,6 +34,8 @@ def _column_index(ref: str) -> int:
     index = 0
     for ch in letters.group(0):
         index = index * 26 + (ord(ch) - 64)
+        if index > 16384:
+            raise UnreadableFile('Некорректный адрес ячейки XLSX')
     return index - 1
 
 

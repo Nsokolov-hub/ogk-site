@@ -228,3 +228,56 @@ def test_labteh_rechecks_only_the_confirmed_dealer_sku_row(
         else:
             assert offer is None
     assert requested == [f'{labteh.ORIGIN}/robots.txt', url]
+
+
+def test_interrupted_chimmed_resumes_only_after_fresh_permission_and_deduplicates(
+        sessions, refresh_config, known_stock, monkeypatch):
+    requested = []
+    blocked = False
+
+    def handle(request):
+        if request.url.path == '/robots.txt':
+            return httpx.Response(200, text='<html>verification</html>' if blocked else 'User-agent: *\nAllow: /products/')
+        assert not blocked
+        if request.url.path == '/products/storage':
+            return httpx.Response(200, text=warehouse_page())
+        page = json.loads(request.content)['pagination']['perPage']
+        requested.append(page)
+        return httpx.Response(200, json={'products': [row(16914721, '1779GR100', delayed=False)], 'totalPages': 3})
+
+    monkeypatch.setattr(competitors, 'http_client', lambda: httpx.Client(transport=httpx.MockTransport(handle)))
+    with sessions.begin() as db:
+        set_setting(db, 'competitor_stock', {**get_setting(db, 'competitor_stock'), 'max_pages_per_source': 2})
+    assert len(stock_refresh.turn(sessions)['queue']) == 2
+    assert requested == [1]
+    blocked = True
+    result = stock_refresh.turn(sessions)
+    assert result['sources']['chimmed']['deferred_pages'] == 2
+    assert stock_refresh.turn(sessions) is None
+    with sessions.begin() as db:
+        set_setting(db, stock_refresh.RESULT_KEY, {})
+    assert stock_refresh.turn(sessions)['sources']['chimmed']['refused'] == 'robots_unavailable'
+    assert requested == [1]
+    with sessions.begin() as db:
+        pending = get_setting(db, stock_refresh.PENDING_KEY)
+        pending['pages'].append(['Delisted manufacturer', '', 1])
+        set_setting(db, stock_refresh.PENDING_KEY, {**pending})
+        set_setting(db, stock_refresh.RESULT_KEY, {})
+        set_setting(db, 'competitor_stock', {**get_setting(db, 'competitor_stock'), 'max_pages_per_source': 10})
+    blocked = False
+    result = stock_refresh.turn(sessions)
+    assert result['sources']['chimmed']['resumed_pages'] == 2
+    assert requested == [1, 2, 3, 1]
+    with sessions() as db:
+        assert not get_setting(db, stock_refresh.PENDING_KEY)
+
+
+def test_expired_chimmed_checkpoint_does_not_replay_old_pages(sessions):
+    with sessions.begin() as db:
+        set_setting(db, stock_refresh.PENDING_KEY, {'at': (utcnow() - timedelta(days=2)).isoformat(),
+                                                  'pages': [['neoFroxx', 'A', 2]]})
+        root = {'s': 'chimmed', 'k': 'list', 'm': 'neoFroxx', 'letter': '', 'page': 1}
+        page = competitors.Page(tasks=[root])
+        stock_refresh._prioritize_chimmed(db, page, {})
+        assert page.tasks == [root]
+        assert not get_setting(db, stock_refresh.PENDING_KEY)
