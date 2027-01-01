@@ -48,6 +48,22 @@ jobs:
         run: npm run build
 
   backend:
+    # Keep the existing backend security check required even when functional tests can run independently.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install dependencies
+        run: pip install -r requirements-dev.lock
+      - name: Audit dependencies (NFR-04)
+        run: pip-audit -r requirements-dev.lock
+
+  backend-functional:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -84,9 +100,6 @@ jobs:
           python-version: '3.13'
       - name: Install dependencies
         run: pip install -r requirements-dev.lock
-      - name: Audit dependencies (NFR-04)
-        # The development lock holds every runtime pin as well.
-        run: pip-audit -r requirements-dev.lock
       - name: Ruff
         run: ruff check .
       - name: Mypy
@@ -137,7 +150,7 @@ jobs:
   # SC-01…SC-04 (NFR-12) on the whole site in Docker with the test catalog.
   e2e:
     runs-on: ubuntu-latest
-    needs: [web, backend]
+    needs: [web, backend-functional]
     steps:
       - uses: actions/checkout@v4
       - name: Start the site
