@@ -40,6 +40,7 @@ class StockIn(BaseModel):
     limit: int = Field(default=100, ge=1, le=200)
     as_of: datetime | None = None
     include_import: bool = False
+    include_suggestions: bool = False
     include_sources: bool = True
     selected_ids: list[Annotated[str, Field(min_length=1, max_length=73)]] = Field(default_factory=list, max_length=80)
 
@@ -47,6 +48,8 @@ class StockIn(BaseModel):
     def selection_matches_view(self) -> 'StockIn':
         if self.mode == 'recheck' and (self.include_import or self.selected_ids):
             raise ValueError('История проверок не предназначена для публикации')
+        if self.include_suggestions and (self.mode != 'review' or not 1 <= len(self.selected_ids) <= 5):
+            raise ValueError('Совпадения проверяются только для выбранных спорных предложений')
         if any(row_key(self.mode, row) is None for row in self.selected_ids):
             raise ValueError('Некорректный идентификатор строки каталога')
         return self
@@ -294,6 +297,11 @@ def review(db: Session, body: StockIn, at: datetime, key: list[str] | None) -> t
         exchange = Exchange(db)
         for row, offer in zip(rows, displayed, strict=True):
             row['import_candidate'] = exchange.offer(offer)
+    if body.include_suggestions:
+        from app.catalog.supplier_match import suggest
+
+        for row, offer in zip(rows, displayed, strict=True):
+            row['match_suggestions'] = suggest(db, offer)
     return rows, len(found) > body.limit, [found[body.limit - 1].id] if len(found) >= body.limit else None
 
 

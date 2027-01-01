@@ -374,3 +374,26 @@ def test_verified_procurement_data_is_visible_only_in_the_private_stock_catalog(
     assert response.status_code == 200, response.text
     evidence = response.json()['items'][0]['offers'][0]
     assert evidence['price_amount'] == '12.34' and evidence['last_quantity'] == 7
+
+
+def test_match_suggestions_rank_cas_and_pack_evidence_without_linking_offer(client, sessions):
+    with sessions.begin() as db:
+        candidate, _ = product(db, 'reference-a')
+        candidate.catalog_number = 'A1234'
+        candidate.catalog_number_norm = compact('A1234')
+        candidate.name_en = 'Caffeine reference standard'
+        candidate.cas = '58-08-2'
+        unrelated, _ = product(db, 'reference-b')
+        unrelated.cas = '65-85-0'
+        row = offer(db, 'unresolved', None, None, utcnow())
+        row.catalog_number, row.catalog_number_norm = 'A1235', compact('A1235')
+        row.name, row.cas = 'Caffeine reference standard', '58-08-2'
+    assert ask(client, {'mode': 'review', 'include_suggestions': True}).status_code == 422
+    reply = ask(client, {'mode': 'review', 'include_suggestions': True, 'selected_ids': ['unresolved']})
+    assert reply.status_code == 200, reply.text
+    suggestions = reply.json()['items'][0]['match_suggestions']
+    assert len(suggestions) == 1 and suggestions[0]['product_id'] == 'reference-a'
+    assert suggestions[0]['score'] >= 0.8 and suggestions[0]['pack_match']
+    assert suggestions[0]['requires_review'] is True
+    with sessions() as db:
+        assert db.get(CompetitorOffer, 'unresolved').product_id is None
