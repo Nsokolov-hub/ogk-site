@@ -95,7 +95,12 @@ def header_table(root: Node, required: tuple[str, ...], only: list[Node] | None 
 
 def public_url(href: str, current: str, prefixes: tuple[str, ...]) -> str | None:
     """Only same-origin observed catalogue paths; only observed pagination parameters survive."""
-    target = urlsplit(urljoin(current, href))
+    if not href.strip() or href.lstrip().startswith('#') or any(c in href for c in '\\\r\n\t'):
+        return None
+    try:
+        target = urlsplit(urljoin(current, href))
+    except ValueError:
+        return None
     origin = urlsplit(current)
     if (target.scheme, target.netloc) != (origin.scheme, origin.netloc) or target.username or target.password:
         return None

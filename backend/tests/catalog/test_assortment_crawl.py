@@ -157,3 +157,34 @@ def test_chimmed_crawl_splits_visible_brand_catalogue_and_keeps_back_orders(tmp_
     records = assortment_crawl.load(checkpoint)['records']
     assert {row['article'] for row in records} == {'A0040000', 'A0070000', 'B0700000'}
     assert {row['pack'] for row in records} == {'10 мг'}
+
+
+def test_assortment_respects_retry_after_across_invocations(tmp_path, monkeypatch):
+    from datetime import timedelta
+
+    from app.core.db import utcnow
+
+    requests = []
+    available = False
+
+    def handle(request):
+        if request.url.path == '/robots.txt':
+            return httpx.Response(200, text='User-agent: *')
+        requests.append(request.url)
+        if not available:
+            return httpx.Response(429, headers={'Retry-After': '3600'})
+        return httpx.Response(200, text=_standard_listing('1000408'))
+
+    _client(monkeypatch, handle)
+    checkpoint = tmp_path / 'cooldown.json'
+    first = assortment_crawl.crawl(checkpoint, ['labteh'], ['usp'], delay=2)
+    assert first['pagesRemaining'] == 1 and len(requests) == 1
+    assert first['sources']['labteh']['lastTemporaryReason'] == '429'
+    assortment_crawl.crawl(checkpoint, ['labteh'], ['usp'], delay=2, retry_errors=True)
+    assert len(requests) == 1
+    state = assortment_crawl.load(checkpoint)
+    state['reports']['labteh']['retryAt'] = (utcnow() - timedelta(seconds=1)).isoformat()
+    assortment_crawl._save(checkpoint, state)
+    available = True
+    recovered = assortment_crawl.crawl(checkpoint, ['labteh'], ['usp'], delay=2)
+    assert recovered['observations'] == 1 and recovered['pagesRemaining'] == 0 and len(requests) == 2

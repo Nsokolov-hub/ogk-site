@@ -99,4 +99,5 @@ def parse(page: str, url: str) -> Page:
 
 
 def page(client: httpx.Client, task: dict[str, Any], wanted: Callable[[str], bool]) -> Page:
-    return parse(check_answer(client.get(task['url'])).text, task['url'])
+    response = check_answer(client.get(task['url']))
+    return parse(response.text, str(response.url))

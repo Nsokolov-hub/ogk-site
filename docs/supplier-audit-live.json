@@ -1,0 +1,412 @@
+{
+  "started_at": "2027-01-01T06:20:34.815255+00:00",
+  "finished_at": "2027-01-01T06:20:50.627628+00:00",
+  "sample_only": true,
+  "sources": [
+    {
+      "source": "chimmed",
+      "name": "Химмед",
+      "url": "https://chimmed-new.ru/products/storage",
+      "registry_status": "supported",
+      "registry_reason": null,
+      "responses": [
+        {
+          "path": "/robots.txt",
+          "status": 200,
+          "media_type": "text/plain",
+          "retry_after": null
+        },
+        {
+          "path": "/products/storage",
+          "status": 200,
+          "media_type": "text/html",
+          "retry_after": null
+        },
+        {
+          "path": "/products/load",
+          "status": 200,
+          "media_type": "application/json",
+          "retry_after": null
+        }
+      ],
+      "requests": 3,
+      "sample_pages": 2,
+      "observations": 0,
+      "sample_fields": {},
+      "discovered_tasks": 655,
+      "explicit_negative": 1,
+      "incomplete": null,
+      "truncated": 0,
+      "outcome": "no_confirmed_sample",
+      "seconds": 4.284
+    },
+    {
+      "source": "skygen",
+      "name": "Скайклад",
+      "url": "https://klad.skygen.com/catalog/",
+      "registry_status": "supported",
+      "registry_reason": null,
+      "responses": [],
+      "requests": 0,
+      "sample_pages": 0,
+      "observations": 0,
+      "sample_fields": {},
+      "discovered_tasks": 0,
+      "outcome": "paused",
+      "reason": "Автоматический доступ остановлен CAPTCHA. Для возобновления нужен доступный открытый склад или фид.",
+      "seconds": 0
+    },
+    {
+      "source": "diam",
+      "name": "Диаэм",
+      "url": "https://www.dia-m.ru/catalog/reactive/",
+      "registry_status": "supported",
+      "registry_reason": "Наличие только в строке таблицы конкретной фасовки",
+      "responses": [
+        {
+          "path": "/robots.txt",
+          "status": 200,
+          "media_type": "text/plain",
+          "retry_after": null
+        },
+        {
+          "path": "/catalog/reactive/",
+          "status": 200,
+          "media_type": "text/html",
+          "retry_after": null
+        },
+        {
+          "path": "/catalog/reactive/letter-28/",
+          "status": 200,
+          "media_type": "text/html",
+          "retry_after": null
+        }
+      ],
+      "requests": 3,
+      "sample_pages": 2,
+      "observations": 10,
+      "sample_fields": {
+        "brand_name": 10,
+        "catalog_number": 10,
+        "name": 10,
+        "cas": 6,
+        "pack": 10,
+        "identity_candidate": 10,
+        "price": 9
+      },
+      "discovered_tasks": 208,
+      "explicit_negative": 36,
+      "incomplete": "catalogue_card_stock_changed",
+      "truncated": 0,
+      "outcome": "observed",
+      "seconds": 5.541
+    },
+    {
+      "source": "labteh",
+      "name": "Лабтех",
+      "url": "https://labteh.com/catalog/khimicheskie-reaktivy/",
+      "registry_status": "supported",
+      "registry_reason": "Наличие только при явном подтверждении в сроке поставки",
+      "responses": [
+        {
+          "path": "/robots.txt",
+          "status": 200,
+          "media_type": "text/plain",
+          "retry_after": null
+        },
+        {
+          "path": "/catalog/khimicheskie-reaktivy/",
+          "status": 200,
+          "media_type": "text/html",
+          "retry_after": null
+        }
+      ],
+      "requests": 2,
+      "sample_pages": 1,
+      "observations": 1,
+      "sample_fields": {
+        "brand_name": 1,
+        "catalog_number": 1,
+        "name": 1,
+        "cas": 1,
+        "pack": 1,
+        "price": 1,
+        "identity_candidate": 1
+      },
+      "discovered_tasks": 6,
+      "explicit_negative": 19,
+      "incomplete": null,
+      "truncated": 0,
+      "outcome": "observed",
+      "seconds": 3.396
+    },
+    {
+      "source": "laverna",
+      "name": "Лаверна XXI век",
+      "url": "https://laverna-xxi.ru/",
+      "registry_status": "catalog_only",
+      "registry_reason": "Карточки дают ассортимент; запрос стоимости не подтверждает складской остаток.",
+      "responses": [
+        {
+          "path": "/robots.txt",
+          "status": 200,
+          "media_type": "text/plain",
+          "retry_after": null
+        },
+        {
+          "path": "/catalog/385/",
+          "status": 200,
+          "media_type": "text/html",
+          "retry_after": null
+        },
+        {
+          "path": "/catalog/454/",
+          "status": 200,
+          "media_type": "text/html",
+          "retry_after": null
+        }
+      ],
+      "requests": 3,
+      "sample_pages": 2,
+      "observations": 0,
+      "sample_fields": {},
+      "discovered_tasks": 8,
+      "explicit_negative": 0,
+      "incomplete": "no_stock_evidence",
+      "truncated": 0,
+      "outcome": "no_confirmed_sample",
+      "seconds": 4.306
+    },
+    {
+      "source": "vilax",
+      "name": "Вилакс",
+      "url": "https://vilax.ru/catalog/oborudovanie_i_materialy/kolonki_khromatograficheskie/",
+      "registry_status": "supported",
+      "registry_reason": "Количество и фасовки из открытых разделов Welch и химических реактивов",
+      "responses": [
+        {
+          "path": "/robots.txt",
+          "status": 200,
+          "media_type": "text/plain",
+          "retry_after": null
+        },
+        {
+          "path": "/catalog/oborudovanie_i_materialy/kolonki_khromatograficheskie/",
+          "status": 200,
+          "media_type": "text/html",
+          "retry_after": null
+        },
+        {
+          "path": "/catalog/oborudovanie_i_materialy/welch/",
+          "status": 200,
+          "media_type": "text/html",
+          "retry_after": null
+        }
+      ],
+      "requests": 3,
+      "sample_pages": 2,
+      "observations": 2,
+      "sample_fields": {
+        "brand_name": 2,
+        "catalog_number": 2,
+        "name": 2,
+        "pack": 1,
+        "quantity": 2,
+        "price": 1,
+        "identity_candidate": 2
+      },
+      "discovered_tasks": 19,
+      "explicit_negative": 26,
+      "incomplete": null,
+      "truncated": 0,
+      "outcome": "observed",
+      "seconds": 4.682
+    },
+    {
+      "source": "algimed",
+      "name": "Альгимед",
+      "url": "https://algimed.ru/news/algimed-stocks-of-reagents-and-standard-samples/",
+      "registry_status": "supported",
+      "registry_reason": "Публичная складская таблица; дата актуализации ограничивает свежесть",
+      "responses": [
+        {
+          "path": "/robots.txt",
+          "status": 200,
+          "media_type": "text/plain",
+          "retry_after": null
+        },
+        {
+          "path": "/news/algimed-stocks-of-reagents-and-standard-samples/",
+          "status": 200,
+          "media_type": "text/html",
+          "retry_after": null
+        }
+      ],
+      "requests": 2,
+      "sample_pages": 1,
+      "observations": 67,
+      "sample_fields": {
+        "brand_name": 67,
+        "catalog_number": 67,
+        "name": 67,
+        "pack": 67,
+        "quantity": 67,
+        "stock_updated_at": 67,
+        "identity_candidate": 67
+      },
+      "discovered_tasks": 1,
+      "explicit_negative": 0,
+      "incomplete": null,
+      "truncated": 0,
+      "outcome": "observed",
+      "seconds": 2.436
+    },
+    {
+      "source": "csdb",
+      "name": "Химические решения (ЦСДБ)",
+      "url": "https://www.csdb.ru/price/price_chem.pdf",
+      "registry_status": "review_only",
+      "registry_reason": "PDF: только СПБ; производитель и артикул требуют проверки менеджером",
+      "responses": [
+        {
+          "path": "/robots.txt",
+          "status": 200,
+          "media_type": "text/plain",
+          "retry_after": null
+        },
+        {
+          "path": "/price/price_chem.pdf",
+          "status": 200,
+          "media_type": "application/pdf",
+          "retry_after": null
+        }
+      ],
+      "requests": 2,
+      "sample_pages": 1,
+      "observations": 137,
+      "sample_fields": {
+        "name": 137,
+        "cas": 98,
+        "pack": 137,
+        "stock_updated_at": 137
+      },
+      "discovered_tasks": 0,
+      "explicit_negative": 0,
+      "incomplete": "manufacturer_and_article_require_manager_review",
+      "truncated": 0,
+      "outcome": "observed",
+      "seconds": 3.616
+    },
+    {
+      "source": "hplc",
+      "name": "Элсико / HPLC.ru",
+      "url": "https://www.shop.hplc.ru/",
+      "registry_status": "catalog_only",
+      "registry_reason": "В проверенных разделах есть цены и артикулы; подтверждённого остатка по позиции нет.",
+      "responses": [
+        {
+          "path": "/robots.txt",
+          "status": 404,
+          "media_type": "text/html",
+          "retry_after": null
+        },
+        {
+          "path": "/",
+          "status": 200,
+          "media_type": "text/html",
+          "retry_after": null
+        },
+        {
+          "path": "/index.php",
+          "status": 200,
+          "media_type": "text/html",
+          "retry_after": null
+        }
+      ],
+      "requests": 3,
+      "sample_pages": 2,
+      "observations": 0,
+      "sample_fields": {},
+      "discovered_tasks": 6,
+      "explicit_negative": 0,
+      "incomplete": "no_verified_public_stock_evidence",
+      "truncated": 0,
+      "outcome": "no_confirmed_sample",
+      "seconds": 4.373
+    },
+    {
+      "source": "nevareaktiv",
+      "name": "НеваРеактив",
+      "url": "https://www.nevareaktiv.ru/",
+      "registry_status": "catalog_only",
+      "registry_reason": "Карточки и прайс-лист дают ассортимент; опубликованные цены не подтверждают остатки.",
+      "responses": [
+        {
+          "path": "/robots.txt",
+          "status": 200,
+          "media_type": "text/plain",
+          "retry_after": null
+        },
+        {
+          "path": "/",
+          "status": 200,
+          "media_type": "text/html",
+          "retry_after": null
+        },
+        {
+          "path": "/catalog/himicheskie-reaktivy-osobo-chistye-himicheskie-veschestva-i-tehnicheskaya-himiya",
+          "status": 200,
+          "media_type": "text/html",
+          "retry_after": null
+        }
+      ],
+      "requests": 3,
+      "sample_pages": 2,
+      "observations": 0,
+      "sample_fields": {},
+      "discovered_tasks": 4,
+      "explicit_negative": 0,
+      "incomplete": "no_verified_public_stock_evidence",
+      "truncated": 0,
+      "outcome": "no_confirmed_sample",
+      "seconds": 4.368
+    },
+    {
+      "source": "lenreactiv",
+      "name": "ЛенРеактив",
+      "url": "https://lenreactiv.ru/shop/",
+      "registry_status": "catalog_only",
+      "registry_reason": "Открытый магазин даёт названия и цены; подтверждённого остатка по позиции нет.",
+      "responses": [
+        {
+          "path": "/robots.txt",
+          "status": 200,
+          "media_type": "text/plain",
+          "retry_after": null
+        },
+        {
+          "path": "/shop/",
+          "status": 200,
+          "media_type": "text/html",
+          "retry_after": null
+        },
+        {
+          "path": "/shop/sobstvennoe_proizvodstvo/",
+          "status": 200,
+          "media_type": "text/html",
+          "retry_after": null
+        }
+      ],
+      "requests": 3,
+      "sample_pages": 2,
+      "observations": 0,
+      "sample_fields": {},
+      "discovered_tasks": 6,
+      "explicit_negative": 0,
+      "incomplete": "no_verified_public_stock_evidence",
+      "truncated": 0,
+      "outcome": "no_confirmed_sample",
+      "seconds": 4.492
+    }
+  ]
+}

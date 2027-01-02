@@ -1,6 +1,6 @@
 """Private, exact-pack stock evidence. Public forms supply identity, never supplier evidence."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import and_, or_, select
@@ -17,15 +17,33 @@ def iso(value: datetime) -> str:
     return as_utc(value).isoformat()
 
 
-def offer_view(db: Session, offer: CompetitorOffer) -> dict[str, Any]:
-    from app.catalog.competitors import NAMES, offer_valid_until
+def offer_view(db: Session, offer: CompetitorOffer, *, broken: dict[str, str] | None = None,
+               lifetime: timedelta | None = None, floors: dict[str, datetime] | None = None,
+               include_procurement: bool = False) -> dict[str, Any]:
+    from app.catalog.competitors import NAMES, chimmed_link, offer_valid_until
 
-    return {'source': offer.source, 'source_name': NAMES.get(offer.source, offer.source),
+    if broken is None:
+        broken = get_setting(db, 'competitor_broken_links') or {}
+    url = offer.url
+    if url in broken:
+        url = ''
+    elif offer.source == 'chimmed' and offer.external_id.isascii() and offer.external_id.isdigit():
+        url = chimmed_link(url, offer.external_id)
+
+    result = {'source': offer.source, 'source_name': NAMES.get(offer.source, offer.source),
             'offer_id': offer.id, 'external_id': offer.external_id, 'catalog_number': offer.catalog_number,
             'pack': offer.pack, 'site_packaging_id': offer.packaging_id,
             'match': 'exact_pack' if offer.packaging_id else 'product_only',
-            'seen_at': iso(offer.seen_at), 'valid_until': iso(offer_valid_until(db, offer)),
-            'quantity': offer.quantity, 'url': offer.url}
+            'seen_at': iso(offer.seen_at), 'valid_until': iso(offer_valid_until(db, offer, lifetime, floors)),
+            'quantity': offer.quantity, 'url': url}
+    if include_procurement:
+        if offer.last_quantity_at is not None:
+            result.update(last_quantity=offer.last_quantity, last_quantity_at=iso(offer.last_quantity_at))
+        if offer.price_at is not None:
+            result.update(price_label=offer.price, price_at=iso(offer.price_at),
+                          price_amount=format(offer.price_amount.normalize(), 'f')
+                          if offer.price_amount is not None else None, price_currency=offer.price_currency)
+    return result
 
 
 def resolve_pack(packs: list[Packaging], item: dict[str, Any]) -> Packaging | None:

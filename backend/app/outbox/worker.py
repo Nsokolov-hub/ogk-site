@@ -522,6 +522,17 @@ def run_once(*, housekeeping: bool = True) -> dict[str, int]:
     with SessionLocal.begin() as db:
         counts = process_events(db)
     check_stock_turn(housekeeping=housekeeping)
+    if housekeeping:
+        from app.catalog.stock_moderation import stage_if_enabled
+
+        try:
+            moderation = stage_if_enabled(SessionLocal)
+            if moderation and moderation['scanned']:
+                event(logger, 'supplier_moderation_batch', scanned=moderation['scanned'],
+                      created=moderation['created'], conflicts=moderation['conflicts'],
+                      rejected=len(moderation['rejected']))
+        except Exception:
+            logger.exception('{"event": "supplier_moderation_failed"}')
     counts['structures'] = draw_structures()
     counts['indexed'] = index_catalog()
     return counts

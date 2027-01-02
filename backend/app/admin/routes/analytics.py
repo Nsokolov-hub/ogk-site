@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from app.admin.audit import record
 from app.admin.security import StaffDep, requires
 from app.analytics import yandex
-from app.catalog import competitors
+from app.catalog import competitors, supplier_management
 from app.core.db import DB
 from app.core.errors import DomainError
 
@@ -96,3 +96,16 @@ def check_suppliers(staff: StaffDep, db: DB) -> dict[str, Any]:
     if competitors.request_run(db):
         record(db, staff, 'setting', 'competitor_stock', 'update', 'проверка складов поставщиков — сейчас')
     return {**competitors.status(db), 'due': competitors.due(db)}
+
+
+@router.get('/competitors/management', dependencies=[requires('settings.write')])
+def supplier_management_state(db: DB, source: str | None = None) -> dict[str, Any]:
+    return supplier_management.snapshot(db, source)
+
+
+@router.post('/competitors/management', dependencies=[requires('settings.write')])
+def supplier_management_command(body: supplier_management.SupplierCommand, staff: StaffDep, db: DB) -> dict[str, Any]:
+    answer = supplier_management.command(db, body, staff.id)
+    record(db, staff, 'setting', 'competitor_stock', 'update', 'Управление поставщиками',
+           after={'command': body.model_dump(mode='json', exclude_unset=True), 'changed': answer['changed']})
+    return answer

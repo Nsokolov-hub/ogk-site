@@ -123,16 +123,25 @@ DEFAULTS: dict[str, Any] = {
                                      'hplc', 'vilax', 'nevareaktiv', 'lenreactiv'],
                          'paused_sources': ['skygen'],
                          'every_days': 1, 'pause_seconds': 2.0, 'max_pages_per_source': 120,
-                         'keep_days': 10, 'fresh_hours': 6, 'refresh_hours': 2, 'brand_aliases': {}},
+                         'keep_days': 10, 'fresh_hours': 6, 'refresh_hours': 2, 'brand_aliases': {}, 'source_policies': {},
+                         'authorized_feed_sources': [], 'quality_min_rows': 10, 'quality_loss_ratio': .35,
+                         'quality_price_ratio': .5, 'quality_quantity_ratio': 10},
     # max_pages_per_source limits a worker batch, not the entire crawl: discovered pages are never dropped.
     # The check in progress (its queue of pages, done in short turns of the worker) and the last result of each site.
     'competitor_run': None,
     'competitor_results': {},
     'competitor_refresh_run': None,
     'competitor_refresh_results': {},
+    'competitor_source_state': {},
+    'competitor_commands': {},
+    'competitor_run_history': [],
+    'competitor_moderation_cursor': None,
+    'competitor_chimmed_pending': None,
     # A source's older evidence can be quarantined after a confirmed parser error, without deleting raw rows
     # or altering the immutable snapshots saved with customer requests.
     'competitor_evidence_since': {},
+    # Permanent detail HTTP failures. Keep the original URL privately for a future repair check.
+    'competitor_broken_links': {},
     # SEO-02: meta templates of cards and substances; empty — the storefront's own (messages/*.json).
     # Placeholders: {name} {brand} {number} {cas} {ids} {logistics}; substances {name} {count} {brands}.
     'meta_templates': {'product': {'ru': {}, 'en': {}}, 'substance': {'ru': {}, 'en': {}}},

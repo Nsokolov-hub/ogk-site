@@ -17,12 +17,13 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.catalog import competitors
+from app.catalog import stock_scheduler as scheduler
 from app.catalog.models import CompetitorOffer, Packaging, Product
 from app.catalog.settings import get_setting, set_setting
 from app.catalog.stock_availability import public_products
-from app.catalog.stock_sources import labteh
-from app.catalog.stock_sources.base import Page, ParseChanged, PublicClient, Refused
-from app.core.config import settings
+from app.catalog.stock_sources import dia_m, labteh
+from app.catalog.stock_sources.base import Page, ParseChanged, PublicClient, Refused, TemporaryUnavailable
+from app.catalog.stock_sources.html import identity
 from app.core.db import as_utc, utcnow
 from app.core.logs import event
 
@@ -31,6 +32,7 @@ _DETAIL_SOURCES = {'diam', 'labteh'}
 SUPPORTED = {'chimmed', *_DETAIL_SOURCES}
 RUN_KEY = 'competitor_refresh_run'
 RESULT_KEY = 'competitor_refresh_results'
+PENDING_KEY = 'competitor_chimmed_pending'
 
 
 def configured(db: Session) -> list[str]:
@@ -38,22 +40,12 @@ def configured(db: Session) -> list[str]:
 
 
 def due(db: Session, now: datetime | None = None) -> bool:
-    """Every two hours from the previous pass's start, independently of discovery completion."""
-    if not competitors.enabled():
-        return False
-    if get_setting(db, RUN_KEY):
-        return True
-    if not configured(db):
-        return False
-    config = get_setting(db, 'competitor_stock') or {}
-    interval = timedelta(hours=float(config.get('refresh_hours') or 2))
-    result = get_setting(db, RESULT_KEY) or {}
-    stamp = result.get('startedAt') or result.get('finishedAt')
-    return not stamp or (now or utcnow()) - as_utc(datetime.fromisoformat(stamp)) >= interval
+    """Each source's refresh interval is independent of discovery progress and other sources' cooldowns."""
+    return competitors.enabled() and scheduler.can_progress(db, 'refresh', configured(db), now or utcnow())
 
 
-def start(db: Session, now: datetime) -> dict[str, Any]:
-    sources = configured(db)
+def start(db: Session, now: datetime, sources: list[str] | None = None) -> dict[str, Any]:
+    sources = configured(db) if sources is None else sources
     tasks: list[dict[str, Any]] = []
     if 'chimmed' in sources:
         tasks.append({'s': 'chimmed', 'k': 'refresh-start'})
@@ -83,29 +75,79 @@ def fetch(client: PublicClient, task: dict[str, Any], brands: competitors.Brands
         response = client.get(f'{competitors.CHIMMED}/products/storage')
         makers = [name for name in dict.fromkeys(competitors.chimmed_manufacturers(response.text))
                   if brands.find(name) is not None]
+        if not makers:
+            raise ParseChanged('chimmed: no known manufacturers in directory')
         return Page(tasks=[{'s': 'chimmed', 'k': 'list', 'm': name, 'letter': '', 'page': 1} for name in makers])
-    if source == 'labteh':
-        response = client.get(task['url'])
-        return labteh.detail(response.text, str(response.url), set(task['expected_ids']))
+    if source in _DETAIL_SOURCES:
+        try:
+            response = client.get(task['url'])
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code in {404, 410}:
+                # A missing page is a broken link, not a statement about the remaining quantity.
+                return Page(incomplete=f'detail_http_{exc.response.status_code}')
+            raise
+        original, canonical = task['url'], str(response.url)
+        expected = set(task['expected_ids'])
+        # Verify the same article and pack against the original path, including after a 301/308.
+        # Never inherit availability from a recommendation or a redirect to a category page.
+        result = (labteh.detail(response.text, original, expected) if source == 'labteh'
+                  else dia_m.parse(response.text, original))
+        verified = []
+        withdrawn = set(result.unavailable_ids).intersection(expected)
+        for item in result.offers:
+            if item.url != original:
+                continue
+            # Some legacy detail records predate path-based identities.
+            if item.external_id not in expected and all(len(key) == 64 for key in expected):
+                continue
+            if canonical != original:
+                if item.external_id not in expected or len(canonical) > 500:
+                    continue
+                key = identity(canonical, item.catalog_number, item.pack)
+                if key != item.external_id:
+                    withdrawn.add(item.external_id)
+                item.url, item.external_id = canonical, key
+            verified.append(item)
+        return Page(offers=verified, unavailable_ids=sorted(withdrawn),
+                    incomplete=result.incomplete or (None if verified or withdrawn else 'detail_identity_changed'))
     # PublicClient deliberately implements the small get/post contract used by these adapters.
     page = competitors.SOURCES[source](client, task, lambda name: brands.find(name) is not None)  # type: ignore[arg-type]
-    if source == 'diam':
-        # A direct detail check must not turn into a second general catalogue crawler. Incomplete/ambiguous
-        # pages do not renew missing offers; their old evidence expires instead of being assumed negative.
-        page.tasks = []
     return page
 
 
+def _prioritize_chimmed(db: Session, page: Page, stats: dict[str, Any]) -> None:
+    """After a permitted directory read, check unfinished pages first, then start the usual pass.
+
+    Only the non-reconciling refresh lane may use these hints. Check the current maker list again
+    and never restore a URL, a response, an access decision or an old stock timestamp.
+    """
+    pending = get_setting(db, PENDING_KEY)
+    if pending:
+        set_setting(db, PENDING_KEY, None)
+        if utcnow() - as_utc(datetime.fromisoformat(pending['at'])) < timedelta(days=1):
+            current = {task['m'] for task in page.tasks}
+            resumed = [{'s': 'chimmed', 'k': 'list', 'm': maker, 'letter': letter, 'page': number}
+                       for maker, letter, number in pending['pages']
+                       if maker in current and 1 <= number <= competitors.CHIMMED_PAGES]
+            stats['resumed_pages'] = len(resumed)
+            # _enqueue deduplicates initial pages and any pagination rediscovered later.
+            page.tasks[:0] = resumed
+
+
 def turn(sessions: sessionmaker[Session], seconds: float = competitors.TURN_SECONDS) -> dict[str, Any] | None:
+    with scheduler.turn_lock(sessions) as acquired:
+        return _turn(sessions, seconds) if acquired else None
+
+
+def _turn(sessions: sessionmaker[Session], seconds: float) -> dict[str, Any] | None:
     with sessions.begin() as db:
         competitors.settle(db, utcnow(), [], utcnow())
         if not due(db):
             return None
-        saved = get_setting(db, RUN_KEY)
-        run = competitors.prune_run(saved, configured(db)) if saved else start(db, utcnow())
+        run = competitors.prepare_run(db, 'refresh', configured(db), utcnow(), start)
         set_setting(db, RUN_KEY, run)
         config = get_setting(db, 'competitor_stock') or {}
-        pause_seconds = float(config.get('pause_seconds') or 2)
+        source_states = scheduler.state(db)
         batch_limit = max(1, int(config.get('max_pages_per_source') or 120))
         brands = competitors.Brands(db)
     deadline = time.monotonic() + seconds
@@ -114,49 +156,78 @@ def turn(sessions: sessionmaker[Session], seconds: float = competitors.TURN_SECO
     with competitors.http_client() as client:
         clients: dict[str, PublicClient] = {}
         while run['queue'] and time.monotonic() < deadline:
-            task = competitors._next_task(run, counts, batch_limit)
+            task = competitors._next_task(run, counts, batch_limit, source_states)
             if task is None:
                 break
             source, stats = task['s'], run['stats'][task['s']]
             if stats['refused']:
                 continue
-            if not first:
+            deferred = None
+            pause_seconds = float(scheduler.policies(config, source)['pause_seconds'])
+            previous = scheduler.stamp(source_states.get(source, {}).get('last_attempt_at'))
+            if not first or previous and (utcnow() - previous).total_seconds() < pause_seconds:
                 competitors.pause(pause_seconds)
             first = False
+            temporary: TemporaryUnavailable | None = None
+            refusal: str | None = None
             try:
                 if source not in clients:
-                    meta = competitors.META[source]
-                    clients[source] = PublicClient(client, str(meta['origin']), settings.competitor_user_agent,
-                                                   list(meta['paths']))
-                    competitors.pause(pause_seconds)
+                    clients[source] = competitors._public_client(client, source, config)
                 page = fetch(clients[source], task, brands)
                 if any(next_task.get('s') != source for next_task in page.tasks):
                     raise ParseChanged('cross-source refresh task')
+            except TemporaryUnavailable as exc:
+                temporary = exc
+                event(logger, 'stock_refresh_temporary_error', logging.WARNING, source=source, answer=str(exc))
             except Refused as exc:
-                reason = str(exc)
+                reason = refusal = str(exc)
                 if source in clients and reason in ('robots_disallow', 'path_not_allowed', 'redirect_loop',
                                                     'redirect_limit', 'redirect_requires_review', 'origin_not_allowed'):
                     stats['incomplete'] = reason
                     stats['refused'] = reason if not any(t['s'] == source for t in run['queue']) else None
                 else:
                     stats['refused'] = reason
+                    if source == 'chimmed' and task.get('k') == 'list':
+                        # Stop immediately. Revisit these coordinates only on the next scheduled pass
+                        # after fresh robots and manufacturer checks. Keep other suppliers moving.
+                        pages = [(t['m'], t['letter'], t['page']) for t in [task, *run['queue']]
+                                 if t['s'] == source and t.get('k') == 'list']
+                        deferred = {'at': utcnow().isoformat(), 'pages': pages}
+                        stats['deferred_pages'] = len(pages)
                     run['queue'] = [pending for pending in run['queue'] if pending['s'] != source]
                 event(logger, 'stock_refresh_refused', logging.WARNING, source=source, answer=reason)
             except ParseChanged as exc:
                 stats['incomplete'] = str(exc)[:200]
                 event(logger, 'stock_refresh_parser_changed', logging.WARNING, source=source, error=str(exc)[:200])
+            except httpx.RequestError as exc:
+                temporary = TemporaryUnavailable(type(exc).__name__)
+                event(logger, 'stock_refresh_temporary_error', logging.WARNING, source=source, answer=str(temporary))
             except (httpx.HTTPError, ValueError, KeyError) as exc:
                 if task.get('tries', 0) + 1 < competitors.ATTEMPTS:
                     run['queue'].append({**task, 'tries': task.get('tries', 0) + 1})
                 else:
                     stats['errors'] += 1
-                event(logger, 'stock_refresh_page_failed', logging.WARNING, source=source, error=str(exc)[:200])
+                event(logger, 'stock_refresh_page_failed', logging.WARNING, source=source, error=type(exc).__name__)
             else:
                 with sessions.begin() as db:
+                    if source == 'chimmed' and task.get('k') == 'refresh-start':
+                        _prioritize_chimmed(db, page, stats)
+                    if source in _DETAIL_SOURCES:
+                        broken = get_setting(db, 'competitor_broken_links') or {}
+                        if page.incomplete in {'detail_http_404', 'detail_http_410'}:
+                            set_setting(db, 'competitor_broken_links', {**broken, task['url']: utcnow().isoformat()})
+                            stats['broken_links'] = stats.get('broken_links', 0) + 1
+                        elif task['url'] in broken and (page.offers or page.unavailable_ids):
+                            set_setting(db, 'competitor_broken_links',
+                                        {url: at for url, at in broken.items() if url != task['url']})
                     withdrawn = db.scalar(select(func.count()).select_from(CompetitorOffer).where(
                         CompetitorOffer.source == source,
                         CompetitorOffer.external_id.in_(set(page.unavailable_ids)))) if page.unavailable_ids else 0
-                    kept, hits = competitors.save_page(db, source, page, brands, utcnow())
+                    kept, hits = competitors.save_page(db, source, page, brands, utcnow(),
+                        run_started=datetime.fromisoformat(stats.get('started_at', run['startedAt'])))
+                    source_states[source] = scheduler.record_attempt(db, source, success=True)
+                    if page.incomplete == 'mass_negative_stock':
+                        withdrawn = 0
                     competitors._enqueue(run, source, page.tasks)
                     stats['pages'] += 1
                     stats['offers'] += kept
@@ -168,18 +239,26 @@ def turn(sessions: sessionmaker[Session], seconds: float = competitors.TURN_SECO
                     set_setting(db, RUN_KEY, run)
                 continue
             with sessions.begin() as db:
+                clients.pop(source, None)
+                if temporary:
+                    source_states[source] = scheduler.record_attempt(db, source, success=False,
+                        reason=str(temporary), temporary=True, retry_after=temporary.retry_after)
+                    pages = [(t['m'], t['letter'], t['page']) for t in [task, *run['queue']]
+                             if source == 'chimmed' and t['s'] == source and t.get('k') == 'list']
+                    competitors._defer(run, task, stats, source_states[source])
+                    if pages and stats['errors']:
+                        # Retry exhaustion ends this pass. Revisit pending coordinates only after a new
+                        # permitted directory check on the next scheduled pass.
+                        deferred = {'at': utcnow().isoformat(), 'pages': pages}
+                        stats['deferred_pages'] = len(pages)
+                else:
+                    source_states[source] = scheduler.record_attempt(db, source, success=False, reason=refusal)
+                if deferred:
+                    set_setting(db, PENDING_KEY, deferred)
                 set_setting(db, RUN_KEY, run)
+    with sessions.begin() as db:
+        result = competitors.finalize_ready(db, run, 'refresh')
     if run['queue']:
         return run
-    with sessions.begin() as db:
-        now = utcnow()
-        # This pass intentionally covers known brands/direct matched URLs, never all rows of a supplier.
-        competitors.settle(db, now, [], datetime.fromisoformat(run['startedAt']))
-        previous = competitors.previous_source_results(get_setting(db, RESULT_KEY) or {}, run['stats'])
-        result = {'startedAt': run['startedAt'], 'finishedAt': now.isoformat(), 'scope': 'known_stock',
-                  'sources': {**previous, **{source: {**stats, 'complete': not any((stats['refused'], stats['errors'],
-                              stats['truncated'], stats.get('incomplete')))} for source, stats in run['stats'].items()}}}
-        set_setting(db, RESULT_KEY, result)
-        set_setting(db, RUN_KEY, None)
     event(logger, 'stock_refreshed', **{source: stats['matched'] for source, stats in run['stats'].items()})
     return result

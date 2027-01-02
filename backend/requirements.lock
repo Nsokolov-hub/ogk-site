@@ -83,7 +83,7 @@ pydantic-settings==2.16.1
     # via ogk-site-backend (pyproject.toml)
 pyotp==2.10.0
     # via ogk-site-backend (pyproject.toml)
-pypdf==7.1.1
+pypdf==7.2.0
     # via ogk-site-backend (pyproject.toml)
 python-dateutil==2.9.0.post0
     # via botocore

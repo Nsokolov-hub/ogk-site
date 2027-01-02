@@ -63,6 +63,8 @@ class Settings(BaseSettings):
     indexnow_key: str = '41433030a76ad83ad9dfc8ac27a3604e'
     # Stock of suppliers (app.catalog.competitors): None — checked only in production; true / false — by hand.
     competitor_stock_enabled: bool | None = None
+    # Create private moderation cards in bounded batches from validated, fresh supplier evidence.
+    competitor_auto_moderation_enabled: bool = False
     # How the check introduces itself to the suppliers' sites: a bot, without the company's name.
     competitor_user_agent: str = 'Mozilla/5.0 (compatible; StockCheck/1.0)'
 

@@ -9,7 +9,7 @@ from datetime import timedelta
 from typing import Any
 
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import func, select
 
 from app.admin.audit import record
@@ -122,6 +122,28 @@ def check_setting(key: str, value: Any) -> Any:
                                                for k, v in aliases.items()):
             raise DomainError('VALUE_INVALID', 'Алиасы брендов: название → код бренда', 422, 'brand_aliases')
         clean['brand_aliases'] = {k.strip(): v.strip() for k, v in aliases.items()}
+        if 'authorized_feed_sources' in value:
+            feed_sources = value['authorized_feed_sources']
+            if not isinstance(feed_sources, list) or any(not isinstance(s, str) or s not in META for s in feed_sources):
+                raise DomainError('VALUE_INVALID', 'Выберите известные источники выгрузок', 422, 'authorized_feed_sources')
+            clean['authorized_feed_sources'] = list(dict.fromkeys(feed_sources))
+        from app.catalog.supplier_management import QualityPolicy, SourcePolicy
+
+        try:
+            if 'source_policies' in value:
+                policies = value['source_policies']
+                if not isinstance(policies, dict) or any(source not in META for source in policies):
+                    raise ValueError('unknown source')
+                clean['source_policies'] = {source: SourcePolicy.model_validate(policy).model_dump(exclude_none=True)
+                                            for source, policy in policies.items()}
+            quality_keys = ('quality_min_rows', 'quality_loss_ratio', 'quality_price_ratio', 'quality_quantity_ratio')
+            if any(name in value for name in quality_keys):
+                clean.update(QualityPolicy.model_validate({
+                    key: value.get(key, default) for key, default in zip(quality_keys, (10, 0.35, 0.5, 10), strict=True)
+                }).model_dump())
+        except (ValidationError, ValueError):
+            raise DomainError('VALUE_INVALID', 'Проверьте индивидуальные настройки и пороги контроля качества',
+                              422) from None
         return clean
     if key == 'site':
         if not isinstance(value, dict) or not isinstance(value.get('ru'), dict):
@@ -169,8 +191,15 @@ def save_setting(key: str, body: SettingIn, staff: StaffDep, db: DB) -> dict[str
     if key not in EDITABLE:
         raise DomainError('NOT_FOUND', 'Нет такой настройки', 404)
     staff.require(EDITABLE[key])
-    value = check_setting(key, body.value)
+    if key == 'competitor_stock':
+        from app.catalog.competitors import lock_commands
+
+        lock_commands(db)
     before = get_setting(db, key)
+    value = check_setting(key, body.value)
+    if key == 'competitor_stock':
+        # Preserve source policies when an older settings client sends only the original global fields.
+        value = {**before, **value}
     set_setting(db, key, value)
     record(db, staff, 'setting', key, 'update', key, before, value)
     if key in RECOUNT:

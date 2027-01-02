@@ -1,0 +1,83 @@
+{
+  "started_at": "2027-01-01T06:23:20.724410+00:00",
+  "finished_at": "2027-01-01T06:23:25.097314+00:00",
+  "sample_only": true,
+  "sources": [
+    {
+      "source": "chimmed",
+      "name": "Химмед",
+      "url": "https://chimmed-new.ru/products/storage",
+      "registry_status": "supported",
+      "registry_reason": null,
+      "responses": [
+        {
+          "path": "/robots.txt",
+          "status": 200,
+          "media_type": "text/plain",
+          "retry_after": null
+        },
+        {
+          "path": "/products/storage",
+          "status": 200,
+          "media_type": "text/html",
+          "retry_after": null
+        },
+        {
+          "path": "/products/load",
+          "status": 200,
+          "media_type": "application/json",
+          "retry_after": null
+        }
+      ],
+      "requests": 3,
+      "sample_pages": 2,
+      "observations": 4,
+      "sample_fields": {
+        "brand_name": 4,
+        "catalog_number": 4,
+        "name": 4,
+        "cas": 4,
+        "pack": 4,
+        "price": 4,
+        "identity_candidate": 4
+      },
+      "discovered_tasks": 691,
+      "configured_paused": false,
+      "explicit_negative": 16,
+      "incomplete": null,
+      "truncated": 0,
+      "outcome": "observed",
+      "seconds": 4.372
+    },
+    {
+      "source": "skygen",
+      "name": "Скайклад",
+      "url": "https://klad.skygen.com/catalog/",
+      "registry_status": "supported",
+      "registry_reason": null,
+      "responses": [
+        {
+          "path": "/robots.txt",
+          "status": 200,
+          "media_type": "text/plain",
+          "retry_after": null
+        },
+        {
+          "path": "/catalog/",
+          "status": 200,
+          "media_type": "text/html",
+          "retry_after": null
+        }
+      ],
+      "requests": 2,
+      "sample_pages": 0,
+      "observations": 0,
+      "sample_fields": {},
+      "discovered_tasks": 0,
+      "configured_paused": true,
+      "outcome": "refused",
+      "reason": "captcha",
+      "seconds": 2.163
+    }
+  ]
+}
